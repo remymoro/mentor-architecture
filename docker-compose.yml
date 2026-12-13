@@ -1,0 +1,16 @@
+services:
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: mentor
+      MARIADB_USER: mentor
+      MARIADB_PASSWORD: mentor
+    ports:
+      - '3306:3306'
+    volumes:
+      - mentor-db:/var/lib/mysql
+
+volumes:
+  mentor-db:

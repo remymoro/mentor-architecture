@@ -1,0 +1,75 @@
+# Mentor : refonte d'architecture
+
+Mentor est une API de mise en relation entre élèves et professeurs particuliers : un professeur publie une annonce (matière, niveau, tarif horaire), un élève réserve un cours, le professeur le confirme, l'élève le paie avec Stripe, et chacun reçoit des emails.
+
+Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle, inspiré de *Clean Architecture* (Robert C. Martin), de l'architecture hexagonale (Alistair Cockburn) et du *Domain-Driven Design* (Eric Evans). Chaque chapitre du parcours correspond à un commit et à un tag : on peut comparer deux étapes avec `git diff v0-depart v1-paradigmes`.
+
+## Les étapes
+
+| Tag | Chapitre | État |
+|---|---|---|
+| `v0-depart` | Point de départ : Mentor « classique », fin du cours NestJS | ✅ |
+| `v1-paradigmes` | 01-02 : état des lieux, fonctions pures, transitions de statut | à venir |
+| `v2-solid` | 03 : SOLID | à venir |
+| `v3-composants` | 04 : cohésion, cycles, stabilité | à venir |
+| `v4-architecture-propre` | 05 : domaine, cas d'usage, règle de dépendance | à venir |
+| `v5-details` | 06 : base de données, web et framework à l'extérieur | à venir |
+| `v6-hexagonale` | 07 : ports et adapters pilotes et pilotés | à venir |
+| `v7-contextes` | 08 : DDD stratégique, contextes délimités | à venir |
+| `v8-ddd-tactique` | 09 : objets-valeurs, agrégats, événements du domaine | à venir |
+| `v9-final` | 10 : architecture vérifiée et mesurée | à venir |
+
+## Le point de départ (`v0-depart`)
+
+Une application NestJS 12 telle qu'on l'écrit habituellement, et qui fonctionne :
+
+- **NestJS 12** en ESM, validation par **Zod** (Standard Schema), tests **Vitest** ;
+- **TypeORM 1.x** avec **MariaDB** (SQLite en mémoire pour les tests) ;
+- authentification par jeton avec **`@nestjs/authentication`** (hachage scrypt, garde globale, `@Public`) ;
+- paiement **Stripe Checkout** derrière un port `PaymentGateway`, webhook signé, événements en double ignorés ;
+- emails **SendGrid** derrière un port `Mailer`, templates Handlebars.
+
+Elle contient aussi, volontairement, la dette que le parcours va rembourser :
+
+- `CoursesService` sert quatre acteurs (élève, professeur, paiement, comptabilité) ;
+- les règles métier (prix, durées, statuts, « pas dans le passé ») sont mêlées aux requêtes TypeORM et aux exceptions HTTP ;
+- `Date.now()` est appelé directement : les règles dépendent de l'heure réelle ;
+- `PaymentsService` modifie directement l'entité `Course` d'un autre module ;
+- un cycle `users` ↔ `courses`, tenu par `forwardRef` (voir `src/common/forward-ref.type.ts` : en ESM, ce cycle fait même planter le démarrage sans contournement) ;
+- `UsersService` est importé par presque tous les modules.
+
+## Lancer le projet
+
+```bash
+npm install
+cp .env.example .env        # puis remplis JWT_SECRET et les clés de test Stripe
+docker compose up -d        # MariaDB 11.8
+npm run start:dev
+```
+
+Tests (sans Docker ni service extérieur) :
+
+```bash
+npm run test:e2e            # parcours complet sur SQLite en mémoire, Stripe et SendGrid simulés
+npm run lint
+npm run build
+```
+
+Note : les tests e2e et un démarrage complet ont été vérifiés sur SQLite. Le démarrage avec MariaDB (`docker compose`) n'a pas pu être testé dans l'environnement où ce point de départ a été écrit : signale tout problème dans une issue.
+
+## Routes principales
+
+| Méthode | Route | Qui |
+|---|---|---|
+| POST | `/auth/register`, `/auth/login` | public |
+| GET | `/users/me` · DELETE `/users/me` | connecté |
+| GET | `/subjects`, `/levels`, `/announces` | public |
+| POST | `/subjects`, `/levels` | professeur, admin |
+| POST | `/announces` | professeur |
+| POST | `/courses` | élève |
+| GET | `/courses`, `/courses/:id` | élève, professeur |
+| POST | `/courses/:id/confirm` | professeur |
+| POST | `/courses/:id/cancel` | élève |
+| POST | `/courses/:id/checkout` | élève |
+| GET | `/courses/revenue?year=&month=` | admin |
+| POST | `/webhooks/stripe` | Stripe (signature vérifiée) |

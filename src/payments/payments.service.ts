@@ -1,0 +1,70 @@
+import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { Course } from '../courses/course.entity.js';
+import { CoursesService } from '../courses/courses.service.js';
+import { MailService } from '../mail/mail.service.js';
+import { PaymentGateway } from './payment-gateway.port.js';
+import type { PaymentEvent } from './payment-gateway.port.js';
+import { ProcessedEvent } from './processed-event.entity.js';
+
+@Injectable()
+export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
+  constructor(
+    private readonly gateway: PaymentGateway,
+    private readonly courses: CoursesService,
+    private readonly mail: MailService,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  async createCheckout(studentId: number, courseId: number) {
+    const course = await this.courses.findOneForUser(studentId, courseId);
+    if (course.student.id !== studentId) throw new ConflictException('Seul l\'élève peut payer ce cours');
+    if (course.status !== 'confirmed') throw new ConflictException('Le cours doit être confirmé par le professeur');
+
+    return this.gateway.createCheckout({
+      courseId: course.id,
+      amountInCents: course.priceInCents,
+      description: `Cours de ${course.announce.subject.name} (${course.durationMinutes} min)`,
+      customerEmail: course.student.email,
+      idempotencyKey: `checkout-course-${course.id}`,
+    });
+  }
+
+  async handleWebhook(rawBody: Buffer, signature: string): Promise<void> {
+    let event: PaymentEvent;
+    try {
+      event = this.gateway.parseWebhook(rawBody, signature);
+    } catch {
+      throw new BadRequestException('Signature du webhook invalide');
+    }
+    if (event.type !== 'payment-confirmed') return;
+
+    const paidCourse = await this.markPaid(event);
+    if (paidCourse) {
+      await this.mail.sendPaymentConfirmed(paidCourse.student.email, {
+        subject: paidCourse.announce.subject.name,
+        priceInCents: paidCourse.priceInCents,
+        startsAt: paidCourse.startsAt,
+      });
+    }
+  }
+
+  /** Marque le cours payé et l'événement traité dans la même transaction. Renvoie null si rien à faire. */
+  private markPaid(event: Extract<PaymentEvent, { type: 'payment-confirmed' }>): Promise<Course | null> {
+    return this.dataSource.transaction(async (manager) => {
+      if (await manager.findOneBy(ProcessedEvent, { id: event.id })) return null;
+      await manager.insert(ProcessedEvent, { id: event.id });
+
+      const course = await manager.findOneBy(Course, { id: event.courseId });
+      if (!course || course.status !== 'confirmed') {
+        this.logger.warn(`Paiement reçu pour le cours ${event.courseId}, non payable`);
+        return null;
+      }
+      course.status = 'paid';
+      course.paymentReference = event.reference;
+      return manager.save(course);
+    });
+  }
+}
