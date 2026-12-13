@@ -9,7 +9,8 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | Tag | Chapitre | État |
 |---|---|---|
 | `v0-depart` | Point de départ : Mentor « classique », fin du cours NestJS | ✅ |
-| `v1-paradigmes` | 01-02 : état des lieux, fonctions pures, transitions de statut | à venir |
+| (sans tag) | 01 : état des lieux, voir [`docs/etat-des-lieux.md`](docs/etat-des-lieux.md) | ✅ |
+| `v1-paradigmes` | 02 : fonctions pures, transitions de statut | à venir |
 | `v2-solid` | 03 : SOLID | à venir |
 | `v3-composants` | 04 : cohésion, cycles, stabilité | à venir |
 | `v4-architecture-propre` | 05 : domaine, cas d'usage, règle de dépendance | à venir |
@@ -53,6 +54,8 @@ Tests (sans Docker ni service extérieur) :
 npm run test:e2e            # parcours complet sur SQLite en mémoire, Stripe et SendGrid simulés
 npm run lint
 npm run build
+npm run archi:graphe       # graphe des dépendances entre modules (Mermaid)
+npm run archi:cycles       # cycles de dépendances
 ```
 
 Note : les tests e2e et un démarrage complet ont été vérifiés sur SQLite. Le démarrage avec MariaDB (`docker compose`) n'a pas pu être testé dans l'environnement où ce point de départ a été écrit : signale tout problème dans une issue.
