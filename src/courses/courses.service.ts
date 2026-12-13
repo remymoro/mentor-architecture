@@ -1,5 +1,5 @@
 import {
-  BadRequestException, ConflictException, ForbiddenException, forwardRef,
+  BadRequestException, ForbiddenException, forwardRef,
   Inject, Injectable, NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -10,6 +10,9 @@ import { User } from '../users/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import type { ForwardRef } from '../common/forward-ref.type.js';
 import { Course } from './course.entity.js';
+import { appliquer, versCours } from './cours.mapper.js';
+import { calculerPrix } from './domain/calculer-prix.js';
+import { annuler, confirmer } from './domain/cours.js';
 
 export interface ReserveInput {
   announceId: number;
@@ -42,7 +45,7 @@ export class CoursesService {
       throw new BadRequestException('Durée invalide');
     }
 
-    const priceInCents = Math.round((announce.priceInCents * input.durationMinutes) / 60);
+    const priceInCents = calculerPrix(announce.priceInCents, input.durationMinutes);
     const course = await this.courses.save(
       this.courses.create({
         student,
@@ -64,21 +67,14 @@ export class CoursesService {
 
   async cancel(userId: number, courseId: number): Promise<Course> {
     const course = await this.findOwned(userId, courseId, 'student');
-    if (course.status === 'paid') {
-      throw new ConflictException('Un cours payé doit être remboursé, pas annulé');
-    }
-    if (course.status === 'cancelled') throw new ConflictException('Cours déjà annulé');
-    course.status = 'cancelled';
-    return this.courses.save(course);
+    return this.courses.save(appliquer(course, annuler(versCours(course))));
   }
 
   // --- Professeur ---------------------------------------------------------
 
   async confirm(teacherId: number, courseId: number): Promise<Course> {
     const course = await this.findOwned(teacherId, courseId, 'teacher');
-    if (course.status !== 'pending') throw new ConflictException('Seul un cours en attente peut être confirmé');
-    course.status = 'confirmed';
-    return this.courses.save(course);
+    return this.courses.save(appliquer(course, confirmer(versCours(course))));
   }
 
   // --- Élève et professeur ------------------------------------------------

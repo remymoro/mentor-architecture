@@ -3,6 +3,7 @@ import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
 import { User } from '../users/user.entity.js';
 import { CoursesService } from './courses.service.js';
+import { enHttp } from './erreurs-metier.http.js';
 import type { ReserveInput } from './courses.service.js';
 
 const reserveSchema = z.object({
@@ -22,7 +23,7 @@ export class CoursesController {
 
   @Post()
   reserve(@CurrentUser('id') userId: number, @Body({ schema: reserveSchema }) body: ReserveInput) {
-    return this.courses.reserve(userId, body);
+    return enHttp(this.courses.reserve(userId, body));
   }
 
   @Get()
@@ -42,11 +43,11 @@ export class CoursesController {
 
   @Post(':id/confirm')
   confirm(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.courses.confirm(userId, id);
+    return enHttp(this.courses.confirm(userId, id));
   }
 
   @Post(':id/cancel')
   cancel(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.courses.cancel(userId, id);
+    return enHttp(this.courses.cancel(userId, id));
   }
 }

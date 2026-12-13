@@ -10,7 +10,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 |---|---|---|
 | `v0-depart` | Point de départ : Mentor « classique », fin du cours NestJS | ✅ |
 | (sans tag) | 01 : état des lieux, voir [`docs/etat-des-lieux.md`](docs/etat-des-lieux.md) | ✅ |
-| `v1-paradigmes` | 02 : fonctions pures, transitions de statut | à venir |
+| `v1-paradigmes` | 02 : fonctions pures, transitions de statut, voir [`docs/sens-des-dependances.md`](docs/sens-des-dependances.md) | ✅ |
 | `v2-solid` | 03 : SOLID | à venir |
 | `v3-composants` | 04 : cohésion, cycles, stabilité | à venir |
 | `v4-architecture-propre` | 05 : domaine, cas d'usage, règle de dépendance | à venir |
@@ -51,6 +51,7 @@ npm run start:dev
 Tests (sans Docker ni service extérieur) :
 
 ```bash
+npm test                    # tests unitaires du domaine (sans NestJS ni base)
 npm run test:e2e            # parcours complet sur SQLite en mémoire, Stripe et SendGrid simulés
 npm run lint
 npm run build

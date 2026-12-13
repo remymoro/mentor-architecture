@@ -83,6 +83,8 @@ describe('Mentor (e2e)', () => {
     await http().post(`/courses/${courseId}/checkout`).auth(studentToken, { type: 'bearer' }).expect(409);
 
     await http().post(`/courses/${courseId}/confirm`).auth(teacherToken, { type: 'bearer' }).expect(201);
+    // Règle métier traduite en 409 par le contrôleur
+    await http().post(`/courses/${courseId}/confirm`).auth(teacherToken, { type: 'bearer' }).expect(409);
     const checkout = await http().post(`/courses/${courseId}/checkout`).auth(studentToken, { type: 'bearer' }).expect(201);
     expect(checkout.body.url).toContain(String(courseId));
     expect(gateway.checkouts.at(-1)?.amountInCents).toBe(4500);
@@ -96,6 +98,9 @@ describe('Mentor (e2e)', () => {
     const course = await http().get(`/courses/${courseId}`).auth(studentToken, { type: 'bearer' }).expect(200);
     expect(course.body.status).toBe('paid');
     expect(mailer.sent.filter((m) => m.subject === 'Paiement confirmé')).toHaveLength(1);
+
+    // Un cours payé ne s'annule pas
+    await http().post(`/courses/${courseId}/cancel`).auth(studentToken, { type: 'bearer' }).expect(409);
   });
 
   it('rejette un webhook à la signature invalide', async () => {

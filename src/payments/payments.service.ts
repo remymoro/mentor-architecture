@@ -2,6 +2,9 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import { DataSource } from 'typeorm';
 import { Course } from '../courses/course.entity.js';
 import { CoursesService } from '../courses/courses.service.js';
+import { appliquer, versCours } from '../courses/cours.mapper.js';
+import { estPayable, payer } from '../courses/domain/cours.js';
+import { TransitionInvalideError } from '../courses/domain/erreurs.js';
 import { MailService } from '../mail/mail.service.js';
 import { PaymentGateway } from './payment-gateway.port.js';
 import type { PaymentEvent } from './payment-gateway.port.js';
@@ -21,7 +24,7 @@ export class PaymentsService {
   async createCheckout(studentId: number, courseId: number) {
     const course = await this.courses.findOneForUser(studentId, courseId);
     if (course.student.id !== studentId) throw new ConflictException('Seul l\'élève peut payer ce cours');
-    if (course.status !== 'confirmed') throw new ConflictException('Le cours doit être confirmé par le professeur');
+    if (!estPayable(versCours(course))) throw new ConflictException('Le cours doit être confirmé par le professeur');
 
     return this.gateway.createCheckout({
       courseId: course.id,
@@ -58,13 +61,17 @@ export class PaymentsService {
       await manager.insert(ProcessedEvent, { id: event.id });
 
       const course = await manager.findOneBy(Course, { id: event.courseId });
-      if (!course || course.status !== 'confirmed') {
-        this.logger.warn(`Paiement reçu pour le cours ${event.courseId}, non payable`);
+      if (!course) {
+        this.logger.warn(`Paiement reçu pour un cours inconnu (${event.courseId})`);
         return null;
       }
-      course.status = 'paid';
-      course.paymentReference = event.reference;
-      return manager.save(course);
+      try {
+        return await manager.save(appliquer(course, payer(versCours(course), event.reference)));
+      } catch (erreur) {
+        if (!(erreur instanceof TransitionInvalideError)) throw erreur;
+        this.logger.warn(`Paiement reçu pour le cours ${event.courseId}, non payable : ${erreur.message}`);
+        return null;
+      }
     });
   }
 }
