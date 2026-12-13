@@ -12,7 +12,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | (sans tag) | 01 : état des lieux, voir [`docs/etat-des-lieux.md`](docs/etat-des-lieux.md) | ✅ |
 | `v1-paradigmes` | 02 : fonctions pures, transitions de statut, voir [`docs/sens-des-dependances.md`](docs/sens-des-dependances.md) | ✅ |
 | `v2-solid` | 03 : SOLID, voir [`docs/dependances.md`](docs/dependances.md) | ✅ |
-| `v3-composants` | 04 : cohésion, cycles, stabilité | à venir |
+| `v3-composants` | 04 : cycles supprimés et bloqués en CI, métriques, voir [`docs/metriques-composants.md`](docs/metriques-composants.md) | ✅ |
 | `v4-architecture-propre` | 05 : domaine, cas d'usage, règle de dépendance | à venir |
 | `v5-details` | 06 : base de données, web et framework à l'extérieur | à venir |
 | `v6-hexagonale` | 07 : ports et adapters pilotes et pilotés | à venir |
@@ -36,7 +36,7 @@ Elle contient aussi, volontairement, la dette que le parcours va rembourser :
 - les règles métier (prix, durées, statuts, « pas dans le passé ») sont mêlées aux requêtes TypeORM et aux exceptions HTTP ;
 - `Date.now()` est appelé directement : les règles dépendent de l'heure réelle ;
 - `PaymentsService` modifie directement l'entité `Course` d'un autre module ;
-- un cycle `users` ↔ `courses`, tenu par `forwardRef` (voir `src/common/forward-ref.type.ts` : en ESM, ce cycle fait même planter le démarrage sans contournement) ;
+- un cycle `users` ↔ `courses`, tenu par `forwardRef` (en ESM, ce cycle faisait même planter le démarrage sans contournement) — *supprimé au chapitre 04* ;
 - `UsersService` est importé par presque tous les modules.
 
 ## Lancer le projet
@@ -56,7 +56,8 @@ npm run test:e2e            # parcours complet sur SQLite en mémoire, Stripe et
 npm run lint
 npm run build
 npm run archi:graphe       # graphe des dépendances entre modules (Mermaid)
-npm run archi:cycles       # cycles de dépendances
+npm run lint:archi         # règles d'architecture (cycles interdits)
+npm run archi:metriques    # instabilité de chaque module
 ```
 
 Note : les tests e2e et un démarrage complet ont été vérifiés sur SQLite. Le démarrage avec MariaDB (`docker compose`) n'a pas pu être testé dans l'environnement où ce point de départ a été écrit : signale tout problème dans une issue.

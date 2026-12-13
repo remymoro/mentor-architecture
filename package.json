@@ -21,7 +21,8 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "archi:graphe": "depcruise src --include-only '^src' --collapse '^src/[^/]+' --output-type mermaid",
-    "archi:cycles": "depcruise src --config .dependency-cruiser.cjs --output-type err"
+    "lint:archi": "depcruise src --config .dependency-cruiser.cjs --output-type err",
+    "archi:metriques": "depcruise src --include-only '^src' --metrics --output-type metrics"
   },
   "dependencies": {
     "@nestjs/authentication": "^1.0.0",

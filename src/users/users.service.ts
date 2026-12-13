@@ -1,15 +1,12 @@
-import { ConflictException, forwardRef, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ConsultationCoursService } from '../courses/consultation-cours.service.js';
-import type { ForwardRef } from '../common/forward-ref.type.js';
 import { Role, User } from './user.entity.js';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
-    @Inject(forwardRef(() => ConsultationCoursService)) private readonly courses: ForwardRef<ConsultationCoursService>,
   ) {}
 
   findById(id: number): Promise<User | null> {
@@ -38,12 +35,8 @@ export class UsersService {
     return (await this.findById(user.id))!;
   }
 
+  /** Supprime le compte. Les vérifications métier sont faites par FermetureCompteService. */
   async delete(id: number): Promise<void> {
-    const user = await this.findById(id);
-    if (!user) throw new NotFoundException('Utilisateur introuvable');
-    if (await this.courses.hasUpcomingCourses(id)) {
-      throw new ConflictException('Impossible de supprimer un compte avec des cours à venir');
-    }
     await this.users.delete({ id });
   }
 }

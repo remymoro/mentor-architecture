@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { validateEnv } from './config/env.schema.js';
 import { CoursesModule } from './courses/courses.module.js';
+import { FermetureCompteModule } from './fermeture-compte/fermeture-compte.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -47,6 +48,7 @@ import { UsersModule } from './users/users.module.js';
     AnnouncesModule,
     CoursesModule,
     PaymentsModule,
+    FermetureCompteModule,
   ],
 })
 export class AppModule {}

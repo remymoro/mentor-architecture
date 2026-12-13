@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AnnouncesModule } from '../announces/announces.module.js';
 import { ComptaModule } from '../compta/compta.module.js';
@@ -16,8 +16,8 @@ import { ReservationService } from './reservation.service.js';
     AnnouncesModule,
     NotificationsModule,
     ComptaModule,
-    // Fournit le port AnnuaireUtilisateurs. Le cycle de modules users <-> courses reste : chapitre 04.
-    forwardRef(() => UsersModule),
+    // Fournit le port AnnuaireUtilisateurs.
+    UsersModule,
   ],
   controllers: [CoursesController],
   providers: [ReservationService, PlanningProfesseurService, ConsultationCoursService],

@@ -1,0 +1,24 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConsultationCoursService } from '../courses/consultation-cours.service.js';
+import { UsersService } from '../users/users.service.js';
+
+/**
+ * Fermer un compte touche deux modules : les comptes et les cours.
+ * Plutôt que de faire dépendre users de courses (et inversement), ce module
+ * de plus haut niveau dépend des deux (leçon 4.3, solution 2 : un nouveau composant).
+ */
+@Injectable()
+export class FermetureCompteService {
+  constructor(
+    private readonly users: UsersService,
+    private readonly cours: ConsultationCoursService,
+  ) {}
+
+  async fermer(userId: number): Promise<void> {
+    if (!(await this.users.findById(userId))) throw new NotFoundException('Utilisateur introuvable');
+    if (await this.cours.hasUpcomingCourses(userId)) {
+      throw new ConflictException('Impossible de supprimer un compte avec des cours à venir');
+    }
+    await this.users.delete(userId);
+  }
+}

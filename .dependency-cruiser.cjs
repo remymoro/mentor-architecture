@@ -1,12 +1,11 @@
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
-  // Chapitre 01 : on observe seulement (sévérité « warn »).
-  // Les cycles deviendront des erreurs au chapitre 04 ; d'autres règles suivront aux chapitres 06 et 10.
+  // Chapitre 04 : les cycles font échouer le build. D'autres règles suivront aux chapitres 06 et 10.
   forbidden: [
     {
       name: 'no-circular',
       comment: 'Un cycle fusionne en pratique les modules qu\'il relie (leçon 4.3)',
-      severity: 'warn',
+      severity: 'error',
       from: {},
       to: { circular: true },
     },
