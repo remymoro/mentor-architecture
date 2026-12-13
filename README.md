@@ -11,7 +11,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | `v0-depart` | Point de départ : Mentor « classique », fin du cours NestJS | ✅ |
 | (sans tag) | 01 : état des lieux, voir [`docs/etat-des-lieux.md`](docs/etat-des-lieux.md) | ✅ |
 | `v1-paradigmes` | 02 : fonctions pures, transitions de statut, voir [`docs/sens-des-dependances.md`](docs/sens-des-dependances.md) | ✅ |
-| `v2-solid` | 03 : SOLID | à venir |
+| `v2-solid` | 03 : SOLID, voir [`docs/dependances.md`](docs/dependances.md) | ✅ |
 | `v3-composants` | 04 : cohésion, cycles, stabilité | à venir |
 | `v4-architecture-propre` | 05 : domaine, cas d'usage, règle de dépendance | à venir |
 | `v5-details` | 06 : base de données, web et framework à l'extérieur | à venir |
@@ -32,7 +32,7 @@ Une application NestJS 12 telle qu'on l'écrit habituellement, et qui fonctionne
 
 Elle contient aussi, volontairement, la dette que le parcours va rembourser :
 
-- `CoursesService` sert quatre acteurs (élève, professeur, paiement, comptabilité) ;
+- `CoursesService` sert quatre acteurs (élève, professeur, paiement, comptabilité) — *découpé au chapitre 03* ;
 - les règles métier (prix, durées, statuts, « pas dans le passé ») sont mêlées aux requêtes TypeORM et aux exceptions HTTP ;
 - `Date.now()` est appelé directement : les règles dépendent de l'heure réelle ;
 - `PaymentsService` modifie directement l'entité `Course` d'un autre module ;

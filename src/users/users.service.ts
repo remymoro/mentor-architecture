@@ -1,7 +1,7 @@
 import { ConflictException, forwardRef, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CoursesService } from '../courses/courses.service.js';
+import { ConsultationCoursService } from '../courses/consultation-cours.service.js';
 import type { ForwardRef } from '../common/forward-ref.type.js';
 import { Role, User } from './user.entity.js';
 
@@ -9,7 +9,7 @@ import { Role, User } from './user.entity.js';
 export class UsersService {
   constructor(
     @InjectRepository(User) private readonly users: Repository<User>,
-    @Inject(forwardRef(() => CoursesService)) private readonly courses: ForwardRef<CoursesService>,
+    @Inject(forwardRef(() => ConsultationCoursService)) private readonly courses: ForwardRef<ConsultationCoursService>,
   ) {}
 
   findById(id: number): Promise<User | null> {

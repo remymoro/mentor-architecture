@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Course } from '../courses/course.entity.js';
-import { CoursesService } from '../courses/courses.service.js';
+import { ConsultationCoursService } from '../courses/consultation-cours.service.js';
 import { appliquer, versCours } from '../courses/cours.mapper.js';
 import { estPayable, payer } from '../courses/domain/cours.js';
 import { TransitionInvalideError } from '../courses/domain/erreurs.js';
-import { MailService } from '../mail/mail.service.js';
+import { Notifier } from '../notifications/notifier.js';
 import { PaymentGateway } from './payment-gateway.port.js';
 import type { PaymentEvent } from './payment-gateway.port.js';
 import { ProcessedEvent } from './processed-event.entity.js';
@@ -16,8 +16,8 @@ export class PaymentsService {
 
   constructor(
     private readonly gateway: PaymentGateway,
-    private readonly courses: CoursesService,
-    private readonly mail: MailService,
+    private readonly courses: ConsultationCoursService,
+    private readonly notifier: Notifier,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -46,10 +46,11 @@ export class PaymentsService {
 
     const paidCourse = await this.markPaid(event);
     if (paidCourse) {
-      await this.mail.sendPaymentConfirmed(paidCourse.student.email, {
-        subject: paidCourse.announce.subject.name,
-        priceInCents: paidCourse.priceInCents,
-        startsAt: paidCourse.startsAt,
+      await this.notifier.paiementConfirme({
+        emailEleve: paidCourse.student.email,
+        matiere: paidCourse.announce.subject.name,
+        prixEnCentimes: paidCourse.priceInCents,
+        debut: paidCourse.startsAt,
       });
     }
   }
