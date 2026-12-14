@@ -1,10 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { Course } from '../courses/course.entity.js';
-import { ConsultationCoursService } from '../courses/consultation-cours.service.js';
-import { appliquer, versCours } from '../courses/cours.mapper.js';
-import { estPayable, payer } from '../courses/domain/cours.js';
-import { TransitionInvalideError } from '../courses/domain/erreurs.js';
+import { CoursOrmEntity } from '../reservation/adapters/persistance/cours.orm-entity.js';
+import { appliquer, versDomaine } from '../reservation/adapters/persistance/cours.mapper.js';
+import { ConsultationCoursService } from '../reservation/consultation-cours.service.js';
+import { TransitionInvalideError } from '../reservation/domain/erreurs.js';
 import { Notifier } from '../notifications/notifier.js';
 import { PaymentGateway } from './payment-gateway.port.js';
 import type { PaymentEvent } from './payment-gateway.port.js';
@@ -24,7 +23,7 @@ export class PaymentsService {
   async createCheckout(studentId: number, courseId: number) {
     const course = await this.courses.findOneForUser(studentId, courseId);
     if (course.student.id !== studentId) throw new ConflictException('Seul l\'élève peut payer ce cours');
-    if (!estPayable(versCours(course))) throw new ConflictException('Le cours doit être confirmé par le professeur');
+    if (!versDomaine(course).estPayable()) throw new ConflictException('Le cours doit être confirmé par le professeur');
 
     return this.gateway.createCheckout({
       courseId: course.id,
@@ -56,18 +55,18 @@ export class PaymentsService {
   }
 
   /** Marque le cours payé et l'événement traité dans la même transaction. Renvoie null si rien à faire. */
-  private markPaid(event: Extract<PaymentEvent, { type: 'payment-confirmed' }>): Promise<Course | null> {
+  private markPaid(event: Extract<PaymentEvent, { type: 'payment-confirmed' }>): Promise<CoursOrmEntity | null> {
     return this.dataSource.transaction(async (manager) => {
       if (await manager.findOneBy(ProcessedEvent, { id: event.id })) return null;
       await manager.insert(ProcessedEvent, { id: event.id });
 
-      const course = await manager.findOneBy(Course, { id: event.courseId });
+      const course = await manager.findOneBy(CoursOrmEntity, { id: event.courseId });
       if (!course) {
         this.logger.warn(`Paiement reçu pour un cours inconnu (${event.courseId})`);
         return null;
       }
       try {
-        return await manager.save(appliquer(course, payer(versCours(course), event.reference)));
+        return await manager.save(appliquer(course, versDomaine(course).payer(event.reference)));
       } catch (erreur) {
         if (!(erreur instanceof TransitionInvalideError)) throw erreur;
         this.logger.warn(`Paiement reçu pour le cours ${event.courseId}, non payable : ${erreur.message}`);

@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { CoursesModule } from '../courses/courses.module.js';
+import { ReservationModule } from '../reservation/reservation.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { FermetureCompteController } from './fermeture-compte.controller.js';
 import { FermetureCompteService } from './fermeture-compte.service.js';
 
 @Module({
-  imports: [UsersModule, CoursesModule],
+  imports: [UsersModule, ReservationModule],
   controllers: [FermetureCompteController],
   providers: [FermetureCompteService],
 })

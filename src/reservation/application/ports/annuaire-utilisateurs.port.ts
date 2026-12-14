@@ -1,4 +1,4 @@
-/** Ce que le module des cours a besoin de savoir d'un utilisateur, et rien de plus (ISP). */
+/** Ce que la réservation a besoin de savoir d'un utilisateur, et rien de plus (ISP). */
 export interface InfosUtilisateur {
   id: number;
   email: string;

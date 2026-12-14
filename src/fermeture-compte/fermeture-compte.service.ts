@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { ConsultationCoursService } from '../courses/consultation-cours.service.js';
+import { ConsultationCoursService } from '../reservation/consultation-cours.service.js';
 import { UsersService } from '../users/users.service.js';
 
 /**

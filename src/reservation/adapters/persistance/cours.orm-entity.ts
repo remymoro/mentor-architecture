@@ -1,12 +1,15 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
-import { Announce } from '../announces/announce.entity.js';
-import { User } from '../users/user.entity.js';
+import { Announce } from '../../../announces/announce.entity.js';
+import { User } from '../../../users/user.entity.js';
+import type { StatutCours } from '../../domain/cours.js';
 
-export type CourseStatus = 'pending' | 'confirmed' | 'cancelled' | 'paid';
-
+/**
+ * Forme de la table `course` pour TypeORM. Détail de persistance : le domaine utilise `Cours`.
+ * Seuls la classe et son dossier ont changé au chapitre 05 ; la table est la même.
+ */
 @Entity('course')
-export class Course {
+export class CoursOrmEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
@@ -28,7 +31,7 @@ export class Course {
   priceInCents: number;
 
   @Column({ type: 'varchar', length: 20, default: 'pending' })
-  status: CourseStatus;
+  status: StatutCours;
 
   @Column({ type: 'varchar', nullable: true })
   paymentReference: string | null;

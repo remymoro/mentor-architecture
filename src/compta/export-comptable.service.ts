@@ -1,8 +1,8 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, Repository } from 'typeorm';
-import { Course } from '../courses/course.entity.js';
-import type { InfosUtilisateur } from '../courses/ports/annuaire-utilisateurs.port.js';
+import { CoursOrmEntity } from '../reservation/adapters/persistance/cours.orm-entity.js';
+import type { InfosUtilisateur } from '../reservation/application/ports/annuaire-utilisateurs.port.js';
 
 /**
  * Acteur : la comptabilité. Séparé de la réservation (SRP) : le jour où la compta voudra
@@ -10,7 +10,7 @@ import type { InfosUtilisateur } from '../courses/ports/annuaire-utilisateurs.po
  */
 @Injectable()
 export class ExportComptableService {
-  constructor(@InjectRepository(Course) private readonly courses: Repository<Course>) {}
+  constructor(@InjectRepository(CoursOrmEntity) private readonly courses: Repository<CoursOrmEntity>) {}
 
   async monthlyRevenue(requester: Pick<InfosUtilisateur, 'role'>, year: number, month: number) {
     if (requester.role !== 'admin') throw new ForbiddenException('Réservé aux administrateurs');

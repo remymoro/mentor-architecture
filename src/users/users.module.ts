@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { AnnuaireUtilisateurs } from '../courses/ports/annuaire-utilisateurs.port.js';
+import { AnnuaireUtilisateurs } from '../reservation/application/ports/annuaire-utilisateurs.port.js';
 import { AnnuaireUtilisateursAdapter } from './annuaire-utilisateurs.adapter.js';
 import { User } from './user.entity.js';
 import { UsersController } from './users.controller.js';

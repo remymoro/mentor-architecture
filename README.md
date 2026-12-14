@@ -13,7 +13,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | `v1-paradigmes` | 02 : fonctions pures, transitions de statut, voir [`docs/sens-des-dependances.md`](docs/sens-des-dependances.md) | ✅ |
 | `v2-solid` | 03 : SOLID, voir [`docs/dependances.md`](docs/dependances.md) | ✅ |
 | `v3-composants` | 04 : cycles supprimés et bloqués en CI, métriques, voir [`docs/metriques-composants.md`](docs/metriques-composants.md) | ✅ |
-| `v4-architecture-propre` | 05 : domaine, cas d'usage, règle de dépendance | à venir |
+| `v4-architecture-propre` | 05 : domaine, cas d'usage `ReserverUnCours`, règle de dépendance, voir [`docs/decisions.md`](docs/decisions.md) | ✅ |
 | `v5-details` | 06 : base de données, web et framework à l'extérieur | à venir |
 | `v6-hexagonale` | 07 : ports et adapters pilotes et pilotés | à venir |
 | `v7-contextes` | 08 : DDD stratégique, contextes délimités | à venir |
@@ -33,8 +33,8 @@ Une application NestJS 12 telle qu'on l'écrit habituellement, et qui fonctionne
 Elle contient aussi, volontairement, la dette que le parcours va rembourser :
 
 - `CoursesService` sert quatre acteurs (élève, professeur, paiement, comptabilité) — *découpé au chapitre 03* ;
-- les règles métier (prix, durées, statuts, « pas dans le passé ») sont mêlées aux requêtes TypeORM et aux exceptions HTTP ;
-- `Date.now()` est appelé directement : les règles dépendent de l'heure réelle ;
+- les règles métier (prix, durées, statuts, « pas dans le passé ») sont mêlées aux requêtes TypeORM et aux exceptions HTTP — *réservation sortie dans `src/reservation/domain` et `application` au chapitre 05* ;
+- `Date.now()` est appelé directement : les règles dépendent de l'heure réelle — *remplacé par le port `Horloge` dans la réservation au chapitre 05* ;
 - `PaymentsService` modifie directement l'entité `Course` d'un autre module ;
 - un cycle `users` ↔ `courses`, tenu par `forwardRef` (en ESM, ce cycle faisait même planter le démarrage sans contournement) — *supprimé au chapitre 04* ;
 - `UsersService` est importé par presque tous les modules.
