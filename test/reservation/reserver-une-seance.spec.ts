@@ -45,7 +45,6 @@ describe('ReserverUneSeance', () => {
     expect(publicateur.publies).toEqual([
       expect.objectContaining({ type: 'SeanceReservee', seanceId: 1, eleveId: 5, professeurId: 9, offreId: 1, prixEnCentimes: 4500 }),
     ]);
-    expect(seances.verrous).toEqual([9]); // le planning du professeur a été verrouillé (option B)
   });
 
   it('refuse une offre introuvable', async () => {

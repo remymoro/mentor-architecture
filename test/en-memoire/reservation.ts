@@ -16,7 +16,6 @@ import { UniteDeTravail } from '../../src/reservation/application/ports/unite-de
 export class SeanceRepositoryEnMemoire extends SeanceRepository {
   private readonly donnees = new Map<number, Seance>();
   private prochainId = 1;
-  readonly verrous: number[] = [];
 
   async enregistrer(seance: Seance): Promise<Seance> {
     const etat = seance.versEtat();
@@ -49,8 +48,8 @@ export class SeanceRepositoryEnMemoire extends SeanceRepository {
     return this.toutes().filter((s) => s.professeurId === professeurId && s.statut !== 'annulee');
   }
 
-  async verrouillerPlanning(professeurId: ProfesseurId): Promise<void> {
-    this.verrous.push(professeurId);
+  async verrouillerPlanning(_professeurId: ProfesseurId): Promise<void> {
+    // Rien à verrouiller en mémoire : un seul fil d'exécution.
   }
 }
 

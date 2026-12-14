@@ -1,8 +1,88 @@
 # Mentor : refonte d'architecture
 
-Mentor est une API de mise en relation entre élèves et professeurs particuliers : un professeur publie une annonce (matière, niveau, tarif horaire), un élève réserve un cours, le professeur le confirme, l'élève le paie avec Stripe, et chacun reçoit des emails.
+**Mentor** met en relation des élèves et des professeurs particuliers. Un professeur publie une offre (matière, niveau, tarif horaire), un élève réserve une séance, le professeur l'accepte, l'élève la règle avec Stripe, et chacun est prévenu par email.
 
-Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle, inspiré de *Clean Architecture* (Robert C. Martin), de l'architecture hexagonale (Alistair Cockburn) et du *Domain-Driven Design* (Eric Evans). Chaque chapitre du parcours correspond à un commit et à un tag : on peut comparer deux étapes avec `git diff v0-depart v1-paradigmes`.
+**Ce dépôt** est la refonte progressive de cette API NestJS, partie d'une application « classique » où les règles métier étaient mêlées à TypeORM, aux exceptions HTTP et à Stripe. Elle suit *Clean Architecture* (Robert C. Martin), l'architecture hexagonale (Alistair Cockburn) et le *Domain-Driven Design* (Eric Evans), un chapitre par commit et par tag : `git diff v0-depart v9-final` montre tout le chemin.
+
+## La carte (modèle C4, leçon 10.4)
+
+**Niveau 1, le contexte** : qui utilise Mentor, et avec quels systèmes il parle.
+
+```mermaid
+flowchart LR
+  eleve(["Élève"]) --> mentor["Mentor<br/>API de réservation de séances"]
+  prof(["Professeur"]) --> mentor
+  mentor --> stripe[["Stripe<br/>paiement"]]
+  stripe -- "webhook" --> mentor
+  mentor --> sendgrid[["SendGrid<br/>emails"]]
+```
+
+**Niveau 2, les conteneurs** : une API NestJS (qui lance aussi la tâche planifiée d'annulation) et une base MariaDB.
+
+```mermaid
+flowchart LR
+  client(["Applications clientes"]) -- "HTTPS, JSON, jeton" --> api["API NestJS 12<br/>+ tâche planifiée horaire"]
+  api -- "TypeORM" --> db[("MariaDB")]
+  api --> stripe[["Stripe"]]
+  api --> sendgrid[["SendGrid"]]
+```
+
+**Niveau 3, les composants** : un dossier par contexte délimité (chapitre 08), reliés par des ports et un bus d'événements (chapitre 09).
+
+```mermaid
+flowchart TB
+  subgraph api["API NestJS"]
+    comptes["Comptes<br/>générique"]
+    catalogue["Catalogue<br/>support"]
+    reservation["Réservation<br/>cœur : domain, application, adapters"]
+    facturation["Facturation<br/>support"]
+    notifications["Notifications<br/>générique"]
+    bus{"bus d'événements"}
+  end
+  comptes -- "port Participants" --> reservation
+  catalogue -- "port Catalogue" --> reservation
+  reservation -- "SeanceReservee, SeanceReglee…" --> bus
+  facturation -- "PaiementConfirme" --> bus
+  bus --> reservation & notifications
+  facturation -- "LectureSeances" --> reservation
+  facturation --> stripe[["Stripe"]]
+  notifications --> sendgrid[["SendGrid"]]
+```
+
+Le détail : [carte des contextes](docs/carte-des-contextes.md), [hexagone](docs/hexagone.md), [glossaire](docs/glossaire.md).
+
+## Où regarder
+
+1. **Les règles métier** sont dans [`src/reservation/domain/`](src/reservation/domain) : commencez par `seance.ts` et `seance.spec.ts`, puis `creneau.ts`.
+2. **Les cas d'usage** sont dans [`src/reservation/application/`](src/reservation/application) : `reserver-une-seance.ts` orchestre, sans aucune règle à lui.
+3. **Les scénarios métier**, lisibles par quelqu'un qui n'est pas développeur : [`test/reservation/scenarios.spec.ts`](test/reservation/scenarios.spec.ts).
+4. **Les règles d'architecture**, vérifiées à chaque push : [`.dependency-cruiser.cjs`](.dependency-cruiser.cjs).
+5. **Le bilan, avec ses limites** : [`docs/bilan.md`](docs/bilan.md).
+
+## Les décisions
+
+16 ADR, un par décision, dans [`docs/decisions/`](docs/decisions/README.md) : l'identifiant entier, les transactions, le langage du domaine, le bus d'événements, les doubles réservations…
+
+## Lancer le projet
+
+```bash
+npm install
+cp .env.example .env && docker compose up -d   # remplis JWT_SECRET et les clés de test Stripe ; MariaDB 11.8
+npm run start:dev
+```
+
+Vérifier :
+
+```bash
+npm test                    # 107 tests rapides, sans base : domaine, cas d'usage, API avec adapters en mémoire
+npm run test:integration    # adapters sur base réelle (SQLite, ou MariaDB avec TEST_DB=mariadb) et parcours complets
+npm run test:e2e            # les parcours complets seuls
+npm run lint && npm run lint:archi && npm run build
+npm run archi:graphe        # graphe des dépendances (Mermaid) ; archi:svg pour une image (Graphviz)
+npm run archi:metriques     # instabilité de chaque dossier
+```
+
+Les tests et un démarrage complet sont vérifiés sur SQLite ; le démarrage sur MariaDB (`docker compose`) n'a pas pu l'être dans l'environnement de la refonte.
 
 ## Les étapes
 
@@ -13,70 +93,24 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | `v1-paradigmes` | 02 : fonctions pures, transitions de statut, voir [`docs/sens-des-dependances.md`](docs/sens-des-dependances.md) | ✅ |
 | `v2-solid` | 03 : SOLID, voir [`docs/dependances.md`](docs/dependances.md) | ✅ |
 | `v3-composants` | 04 : cycles supprimés et bloqués en CI, métriques, voir [`docs/metriques-composants.md`](docs/metriques-composants.md) | ✅ |
-| `v4-architecture-propre` | 05 : domaine, cas d'usage `ReserverUnCours`, règle de dépendance, voir [`docs/decisions.md`](docs/decisions.md) | ✅ |
+| `v4-architecture-propre` | 05 : domaine, cas d'usage `ReserverUnCours`, règle de dépendance, voir [`docs/decisions/`](docs/decisions/README.md) | ✅ |
 | `v5-details` | 06 : persistance propre, paiement en cas d'usage (`facturation`), annulation automatique planifiée, frontières vérifiées par dependency-cruiser | ✅ |
 | `v6-hexagonale` | 07 : carte de l'hexagone ([`docs/hexagone.md`](docs/hexagone.md)), persistance séparée, API testée sans base, tests rapides et tests d'intégration séparés | ✅ |
 | `v7-contextes` | 08 : [glossaire](docs/glossaire.md), [sous-domaines](docs/sous-domaines.md), [carte des contextes](docs/carte-des-contextes.md), [Event Storming](docs/event-storming.md) ; `src/` rangé par contexte ; `Seance` et `Offre` dans le domaine | ✅ |
 | `v8-ddd-tactique` | 09 : `Montant`, `Creneau`, identifiants typés ; agrégat `Seance` avec événements ; bus d'événements entre contextes ; pas de double réservation ; politique de remboursement | ✅ |
-| `v9-final` | 10 : architecture vérifiée et mesurée | à venir |
+| `v9-final` | 10 : scénarios de test en mémoire, ADR en fichiers ([`docs/decisions/`](docs/decisions/README.md)), [bilan](docs/bilan.md), [présentation](docs/presentation.md) | ✅ |
+
 
 ## Le point de départ (`v0-depart`)
 
-Une application NestJS 12 telle qu'on l'écrit habituellement, et qui fonctionne :
+Une application NestJS 12 telle qu'on l'écrit habituellement, qui fonctionnait : TypeORM et MariaDB, `@nestjs/authentication`, Stripe Checkout derrière un port, SendGrid derrière un port. Sa dette, volontaire, et ce qu'elle est devenue :
 
-- **NestJS 12** en ESM, validation par **Zod** (Standard Schema), tests **Vitest** ;
-- **TypeORM 1.x** avec **MariaDB** (SQLite en mémoire pour les tests) ;
-- authentification par jeton avec **`@nestjs/authentication`** (hachage scrypt, garde globale, `@Public`) ;
-- paiement **Stripe Checkout** derrière un port `PaymentGateway`, webhook signé, événements en double ignorés ;
-- emails **SendGrid** derrière un port `Mailer`, templates Handlebars.
-
-Elle contient aussi, volontairement, la dette que le parcours va rembourser :
-
-- `CoursesService` sert quatre acteurs (élève, professeur, paiement, comptabilité) — *découpé au chapitre 03* ;
-- les règles métier (prix, durées, statuts, « pas dans le passé ») sont mêlées aux requêtes TypeORM et aux exceptions HTTP — *réservation sortie dans `src/reservation/domain` et `application` au chapitre 05* ;
-- `Date.now()` est appelé directement : les règles dépendent de l'heure réelle — *remplacé par le port `Horloge` dans la réservation au chapitre 05* ;
-- `PaymentsService` modifie directement l'entité `Course` d'un autre module — *remplacé par le cas d'usage `EnregistrerUnPaiement` au chapitre 06* ;
-- un cycle `users` ↔ `courses`, tenu par `forwardRef` (en ESM, ce cycle faisait même planter le démarrage sans contournement) — *supprimé au chapitre 04* ;
-- `UsersService` est importé par presque tous les modules.
-
-## L'organisation du code (depuis le chapitre 08)
-
-Un dossier par contexte délimité :
-
-| Dossier | Contexte | Sous-domaine |
-|---|---|---|
-| `src/reservation/` | Réservation des séances | cœur : `domain/`, `application/`, `adapters/` |
-| `src/facturation/` | Règlement des séances et compta | support |
-| `src/catalogue/` | Matières, niveaux, offres | support, NestJS classique |
-| `src/comptes/` | Comptes, authentification, fermeture de compte | générique |
-| `src/notifications/` | Notifications et emails, par écouteurs d'événements | générique |
-| `src/partage/` | Noyau partagé : l'objet-valeur `Montant` (ADR 0012) | — |
-
-Le domaine parle le langage du [glossaire](docs/glossaire.md) (séance, offre, acceptée, réglée) ; l'API et la base gardent leurs noms historiques (ADR 0010).
-
-## Lancer le projet
-
-```bash
-npm install
-cp .env.example .env        # puis remplis JWT_SECRET et les clés de test Stripe
-docker compose up -d        # MariaDB 11.8
-npm run start:dev
-```
-
-Tests (sans Docker ni service extérieur) :
-
-```bash
-npm test                    # rapide, sans base : domaine, cas d'usage, et API avec adapters en mémoire
-npm run test:integration    # adapters sur base réelle (SQLite, ou MariaDB avec TEST_DB=mariadb) et parcours complets
-npm run test:e2e            # parcours complet seul, sur SQLite en mémoire, Stripe et SendGrid simulés
-npm run lint
-npm run build
-npm run archi:graphe       # graphe des dépendances entre modules (Mermaid)
-npm run lint:archi         # règles d'architecture (cycles, domaine pur, cas d'usage sans adapters, contrats publics)
-npm run archi:metriques    # instabilité de chaque module
-```
-
-Note : les tests e2e et un démarrage complet ont été vérifiés sur SQLite. Le démarrage avec MariaDB (`docker compose`) n'a pas pu être testé dans l'environnement où ce point de départ a été écrit : signale tout problème dans une issue.
+- `CoursesService` servait quatre acteurs : *découpé au chapitre 03, puis en contextes au chapitre 08* ;
+- les règles métier étaient mêlées à TypeORM et aux exceptions HTTP : *dans `reservation/domain` depuis le chapitre 05* ;
+- `Date.now()` dans les règles : *port `Horloge` depuis le chapitre 05* ;
+- `PaymentsService` modifiait l'entité d'un autre module : *cas d'usage au chapitre 06, puis événement `PaiementConfirme` au chapitre 09* ;
+- un cycle `users` ↔ `courses` tenu par `forwardRef` : *supprimé au chapitre 04, et les cycles font échouer le build* ;
+- `UsersService` importé par presque tous les modules : *port `Participants` au chapitre 08*.
 
 ## Routes principales
 

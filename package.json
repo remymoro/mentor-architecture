@@ -22,6 +22,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "test:integration": "vitest run --config ./vitest.config.integration.ts",
     "archi:graphe": "depcruise src --include-only '^src' --collapse '^src/[^/]+' --output-type mermaid",
+    "archi:svg": "depcruise src --include-only '^src' --collapse '^src/[^/]+' --output-type dot | dot -T svg > docs/graphe-dependances.svg",
     "lint:archi": "depcruise src --config .dependency-cruiser.cjs --output-type err",
     "archi:metriques": "depcruise src --include-only '^src' --metrics --output-type metrics"
   },
