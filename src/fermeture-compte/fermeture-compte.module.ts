@@ -5,7 +5,7 @@ import { FermetureCompteController } from './fermeture-compte.controller.js';
 import { FermetureCompteService } from './fermeture-compte.service.js';
 
 @Module({
-  imports: [UsersModule, ReservationModule],
+  imports: [UsersModule, ReservationModule.avec()],
   controllers: [FermetureCompteController],
   providers: [FermetureCompteService],
 })

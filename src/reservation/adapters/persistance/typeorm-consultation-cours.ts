@@ -2,33 +2,32 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, MoreThan, Repository } from 'typeorm';
 import { SourceComptable } from '../../../compta/source-comptable.port.js';
-import type { InfosUtilisateur } from '../../application/ports/annuaire-utilisateurs.port.js';
+import { ConsultationCours } from '../../application/ports/consultation-cours.port.js';
 import { LectureCours } from '../../application/ports/lecture-cours.port.js';
 import type { CoursAPayer } from '../../application/ports/lecture-cours.port.js';
 import { CoursIntrouvableError } from '../../domain/erreurs.js';
 import { CoursOrmEntity } from './cours.orm-entity.js';
 
 /**
- * Adapter de lecture (leçon 6.1) : toutes les requêtes qui affichent des cours.
- * - Pour l'API, il renvoie les lignes telles quelles : le JSON reste celui de v0-depart.
- * - Pour les autres composants, il implémente LectureCours (facturation, fermeture de compte)
- *   et SourceComptable (compta), avec des données simples.
+ * Adapter de lecture, piloté (leçons 6.1 et 7.2) : toutes les requêtes qui affichent des cours.
+ * Il implémente trois ports :
+ * - ConsultationCours, pour l'API : il renvoie les lignes telles quelles, le JSON reste celui de v0-depart ;
+ * - LectureCours, pour les autres composants (facturation, fermeture de compte) ;
+ * - SourceComptable, pour la compta.
  * Il n'applique aucune règle métier : il ne fait que lire.
  */
 @Injectable()
-export class ConsultationCours extends LectureCours implements SourceComptable {
-  constructor(@InjectRepository(CoursOrmEntity) private readonly courses: Repository<CoursOrmEntity>) {
-    super();
-  }
+export class TypeOrmConsultationCours implements ConsultationCours, LectureCours, SourceComptable {
+  constructor(@InjectRepository(CoursOrmEntity) private readonly courses: Repository<CoursOrmEntity>) {}
 
-  findMine(user: Pick<InfosUtilisateur, 'id' | 'role'>): Promise<CoursOrmEntity[]> {
+  mesCours(user: { id: number; role: string }): Promise<CoursOrmEntity[]> {
     if (user.role === 'teacher') {
       return this.courses.find({ where: { announce: { teacher: { id: user.id } } }, order: { startsAt: 'ASC' } });
     }
     return this.courses.find({ where: { student: { id: user.id } }, order: { startsAt: 'ASC' } });
   }
 
-  async findOneForUser(userId: number, courseId: number): Promise<CoursOrmEntity> {
+  async coursVisiblePar(userId: number, courseId: number): Promise<CoursOrmEntity> {
     const course = await this.courses.findOneBy({ id: courseId });
     if (!course || (course.student.id !== userId && course.announce.teacher.id !== userId)) {
       throw new CoursIntrouvableError();
@@ -37,7 +36,7 @@ export class ConsultationCours extends LectureCours implements SourceComptable {
   }
 
   /** Le cours, s'il appartient à cet utilisateur dans ce rôle. */
-  async findOwned(userId: number, courseId: number, as: 'student' | 'teacher'): Promise<CoursOrmEntity> {
+  async coursDe(userId: number, courseId: number, as: 'student' | 'teacher'): Promise<CoursOrmEntity> {
     const course = await this.courses.findOneBy({ id: courseId });
     const ownerId = as === 'student' ? course?.student.id : course?.announce.teacher.id;
     if (!course || ownerId !== userId) throw new CoursIntrouvableError();

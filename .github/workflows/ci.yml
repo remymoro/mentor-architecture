@@ -18,6 +18,8 @@ jobs:
       - run: npm run lint
       - name: Règles d'architecture (dependency-cruiser)
         run: npm run lint:archi
-      - run: npm test
-      - run: npm run test:e2e
+      - name: Tests rapides (métier, cas d'usage, API avec adapters en mémoire)
+        run: npm test
+      - name: Tests d'intégration (adapters sur base réelle, parcours de bout en bout)
+        run: npm run test:integration
       - run: npm run build

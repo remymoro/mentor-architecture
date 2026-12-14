@@ -24,6 +24,10 @@ export class CoursRepositoryEnMemoire extends CoursRepository {
     return this.donnees.get(id) ?? null;
   }
 
+  tous(): Cours[] {
+    return [...this.donnees.values()];
+  }
+
   async nonPayesReservesAvant(limite: Date): Promise<Cours[]> {
     return [...this.donnees.values()].filter((cours) => cours.estResteImpayeDepuis(limite));
   }

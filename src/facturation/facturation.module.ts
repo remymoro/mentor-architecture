@@ -17,7 +17,7 @@ import { PaiementEnLigneService } from './paiement-en-ligne.service.js';
 
 /** Le « main » de la facturation (chapitre 06) : il assemble le cas d'usage et ses adapters. */
 @Module({
-  imports: [TypeOrmModule.forFeature([ProcessedEvent]), ReservationModule, NotificationsModule],
+  imports: [TypeOrmModule.forFeature([ProcessedEvent]), ReservationModule.avec(), NotificationsModule],
   controllers: [PaiementsController, StripeWebhookController],
   providers: [
     { provide: PaymentGateway, useClass: StripePaymentGateway },

@@ -2,11 +2,10 @@ import { Body, Controller, Get, Param, ParseIntPipe, Post, Query } from '@nestjs
 import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
 import { ExportComptableService } from '../../../compta/export-comptable.service.js';
-import { User } from '../../../users/user.entity.js';
 import { AnnulerUnCours } from '../../application/annuler-un-cours.js';
 import { ConfirmerUnCours } from '../../application/confirmer-un-cours.js';
 import { ReserverUnCours } from '../../application/reserver-un-cours.js';
-import { ConsultationCours } from '../persistance/consultation-cours.js';
+import { ConsultationCours } from '../../application/ports/consultation-cours.port.js';
 import { reserverUnCoursSchema } from './reserver-un-cours.schema.js';
 import type { ReserverUnCoursBody } from './reserver-un-cours.schema.js';
 
@@ -16,7 +15,8 @@ const revenueSchema = z.object({
 });
 
 /**
- * Adapter HTTP, objet humble (leçon 5.4) : traduit la requête en commande, appelle, répond.
+ * Adapter pilote HTTP, objet humble (leçons 5.4 et 7.2) : traduit la requête en commande, appelle, répond.
+ * Il ne parle qu'à des ports : les cas d'usage pour agir, ConsultationCours pour afficher.
  * Les routes sont celles de v0-depart. Les erreurs métier sont traduites par ErreursMetierFilter.
  */
 @Controller('courses')
@@ -39,33 +39,33 @@ export class ReservationController {
       dureeEnMinutes: body.durationMinutes,
     });
     // Même réponse qu'avant le chapitre 05 : le cours complet.
-    return this.consultation.findOwned(userId, coursId, 'student');
+    return this.consultation.coursDe(userId, coursId, 'student');
   }
 
   @Get()
-  mine(@CurrentUser() user: User) {
-    return this.consultation.findMine(user);
+  mine(@CurrentUser() user: { id: number; role: string }) {
+    return this.consultation.mesCours(user);
   }
 
   @Get('revenue')
-  revenue(@CurrentUser() user: User, @Query({ schema: revenueSchema }) q: { year: number; month: number }) {
+  revenue(@CurrentUser() user: { id: number; role: string }, @Query({ schema: revenueSchema }) q: { year: number; month: number }) {
     return this.compta.monthlyRevenue(user, q.year, q.month);
   }
 
   @Get(':id')
   findOne(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.consultation.findOneForUser(userId, id);
+    return this.consultation.coursVisiblePar(userId, id);
   }
 
   @Post(':id/confirm')
   async confirm(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
     await this.confirmerUnCours.executer({ professeurId: userId, coursId: id });
-    return this.consultation.findOwned(userId, id, 'teacher');
+    return this.consultation.coursDe(userId, id, 'teacher');
   }
 
   @Post(':id/cancel')
   async cancel(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
     await this.annulerUnCours.executer({ eleveId: userId, coursId: id });
-    return this.consultation.findOwned(userId, id, 'student');
+    return this.consultation.coursDe(userId, id, 'student');
   }
 }

@@ -1,12 +1,3 @@
-import { Test } from '@nestjs/testing';
-import { TypeOrmModule, getDataSourceToken } from '@nestjs/typeorm';
-import { ClsPluginTransactional } from '@nestjs-cls/transactional';
-import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
-import { ClsModule } from 'nestjs-cls';
-import { DataSource } from 'typeorm';
-import { Announce } from '../../src/announces/announce.entity.js';
-import { Level } from '../../src/catalogue/level.entity.js';
-import { Subject } from '../../src/catalogue/subject.entity.js';
 import { ClsUniteDeTravail } from '../../src/facturation/adapters/persistance/cls-unite-de-travail.js';
 import { ProcessedEvent } from '../../src/facturation/adapters/persistance/processed-event.entity.js';
 import { TypeOrmEvenementsTraites } from '../../src/facturation/adapters/persistance/typeorm-evenements-traites.js';
@@ -14,36 +5,16 @@ import { EnregistrerUnPaiement } from '../../src/facturation/application/enregis
 import { CoursOrmEntity } from '../../src/reservation/adapters/persistance/cours.orm-entity.js';
 import { TypeOrmCoursRepository } from '../../src/reservation/adapters/persistance/typeorm-cours.repository.js';
 import { Cours } from '../../src/reservation/domain/cours.js';
-import { User } from '../../src/users/user.entity.js';
+import { baseDeTest } from './base-de-test.js';
 
 /**
  * Leçon 6.5 : la transaction se prouve sur une vraie base (SQLite en mémoire), avec les vrais
  * adapters. On relit les tables hors transaction après une panne simulée.
  */
 async function montage() {
-  const module = await Test.createTestingModule({
-    imports: [
-      TypeOrmModule.forRoot({
-        type: 'better-sqlite3', database: ':memory:', synchronize: true,
-        entities: [User, Subject, Level, Announce, CoursOrmEntity, ProcessedEvent],
-      }),
-      ClsModule.forRoot({
-        global: true,
-        plugins: [new ClsPluginTransactional({ adapter: new TransactionalAdapterTypeOrm({ dataSourceToken: getDataSourceToken() }) })],
-      }),
-    ],
-    providers: [TypeOrmCoursRepository, TypeOrmEvenementsTraites, ClsUniteDeTravail],
-  }).compile();
-  await module.init();
-
-  const db = module.get(DataSource);
-  const prof = await db.getRepository(User).save({ email: 'prof@test.fr', passwordHash: 'x', role: 'teacher' });
-  const eleve = await db.getRepository(User).save({ email: 'eleve@test.fr', passwordHash: 'x', role: 'student' });
-  const subject = await db.getRepository(Subject).save({ name: 'Maths' });
-  const level = await db.getRepository(Level).save({ name: 'Lycée' });
-  const announce = await db.getRepository(Announce).save({ subject, level, teacher: prof, priceInCents: 3000 });
+  const { module, db, eleve, annonce } = await baseDeTest([TypeOrmCoursRepository, TypeOrmEvenementsTraites, ClsUniteDeTravail]);
   const { id: coursId } = await db.getRepository(CoursOrmEntity).save({
-    student: eleve, announce, startsAt: new Date('2027-01-12T17:00:00Z'), durationMinutes: 60,
+    student: eleve, announce: annonce, startsAt: new Date('2027-01-12T17:00:00Z'), durationMinutes: 60,
     priceInCents: 3000, status: 'confirmed', paymentReference: null,
   });
 

@@ -15,7 +15,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | `v3-composants` | 04 : cycles supprimés et bloqués en CI, métriques, voir [`docs/metriques-composants.md`](docs/metriques-composants.md) | ✅ |
 | `v4-architecture-propre` | 05 : domaine, cas d'usage `ReserverUnCours`, règle de dépendance, voir [`docs/decisions.md`](docs/decisions.md) | ✅ |
 | `v5-details` | 06 : persistance propre, paiement en cas d'usage (`facturation`), annulation automatique planifiée, frontières vérifiées par dependency-cruiser | ✅ |
-| `v6-hexagonale` | 07 : ports et adapters pilotes et pilotés | à venir |
+| `v6-hexagonale` | 07 : carte de l'hexagone ([`docs/hexagone.md`](docs/hexagone.md)), persistance séparée, API testée sans base, tests rapides et tests d'intégration séparés | ✅ |
 | `v7-contextes` | 08 : DDD stratégique, contextes délimités | à venir |
 | `v8-ddd-tactique` | 09 : objets-valeurs, agrégats, événements du domaine | à venir |
 | `v9-final` | 10 : architecture vérifiée et mesurée | à venir |
@@ -51,8 +51,9 @@ npm run start:dev
 Tests (sans Docker ni service extérieur) :
 
 ```bash
-npm test                    # domaine et cas d'usage (sans NestJS ni base), plus la transaction du paiement sur SQLite
-npm run test:e2e            # parcours complet sur SQLite en mémoire, Stripe et SendGrid simulés
+npm test                    # rapide, sans base : domaine, cas d'usage, et API avec adapters en mémoire
+npm run test:integration    # adapters sur base réelle (SQLite, ou MariaDB avec TEST_DB=mariadb) et parcours complets
+npm run test:e2e            # parcours complet seul, sur SQLite en mémoire, Stripe et SendGrid simulés
 npm run lint
 npm run build
 npm run archi:graphe       # graphe des dépendances entre modules (Mermaid)

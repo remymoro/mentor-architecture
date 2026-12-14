@@ -61,7 +61,7 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     CatalogueModule,
     AnnouncesModule,
-    ReservationModule,
+    ReservationModule.avec(),
     FacturationModule,
     FermetureCompteModule,
   ],

@@ -82,3 +82,29 @@ Chaque décision importante est notée ici : le contexte, la décision, ses cons
 **Décision.** La compta définit le port `SourceComptable` (« les cours payés entre deux dates »). L'adapter de lecture de la réservation, `ConsultationCours`, l'implémente, et `ReservationModule` assemble le service de la compta. Le `ComptaModule` disparaît.
 
 **Conséquences.** La compta ne dépend plus de rien : c'est la réservation qui dépend d'elle, dans un seul sens. Le seul fichier hors de `adapters/persistance/` qui cite `CoursOrmEntity` est `reservation.module.ts`, le « main » du composant, pour `TypeOrmModule.forFeature`.
+
+## 0008 : le cas d'usage sert lui-même de port pilote
+
+*Chapitre 07, statut : accepté.*
+
+**Contexte.** La leçon 7.2 laisse le choix : le contrôleur dépend de la classe `ReserverUnCours`, ou d'une interface `PourReserverUnCours` qu'elle implémente.
+
+**Décision.** Pas d'interface côté pilote. Chaque cas d'usage n'a qu'une implémentation, et les tests de l'API (type 2) utilisent le vrai cas d'usage avec des adapters pilotés en mémoire.
+
+**Conséquences.** Moins de fichiers. Si un jour on veut tester un adapter pilote sans le métier, on ajoutera l'interface à ce moment-là.
+
+## 0009 : la persistance de la réservation est un paramètre de son module
+
+*Chapitre 07, statut : accepté.*
+
+**Contexte.** La leçon 7.5 demande de pouvoir tester l'API sans base. `ReservationModule` importait `TypeOrmModule.forFeature`, qui exige une connexion. Remplacer le module de persistance dans un test (`overrideModule`) échoue, parce que `ReservationModule` le réexporte : Nest refuse d'exporter un module qui n'est plus importé.
+
+**Décision.**
+- Les adapters TypeORM de la réservation sont dans `ReservationPersistanceModule`.
+- `ReservationModule.avec(persistance)` est un module dynamique ; sans argument, il branche la persistance TypeORM. Les appels sont mémorisés : un même argument renvoie le même objet, donc une seule instance du module, même s'il est importé par plusieurs modules (application, facturation, fermeture de compte).
+- Le test de l'API passe `ReservationPersistanceEnMemoireModule.avec(...)` et remplace les autres modules pilotés (`AnnouncesModule`, `UsersModule`, `NotificationsModule`) avec `overrideModule`.
+
+**Conséquences.**
+- `npm test` couvre le métier et l'API sans base ni Docker ; `npm run test:integration` couvre les adapters sur base réelle et les parcours de bout en bout. La CI lance les deux.
+- Le test de l'API vérifie 400 et non 422 pour une date passée ou une durée invalide, comme l'ADR 0003.
+- Les tests e2e gardent quelques vérifications d'erreurs (400, 403) qui doublonnent le test de l'API. On les garde comme filet de sécurité pendant la refonte ; ils pourront être allégés au chapitre 10.
