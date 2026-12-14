@@ -1,4 +1,4 @@
-# L'hexagone de Mentor (chapitre 07, noms mis à jour au chapitre 08)
+# L'hexagone de Mentor (chapitre 07, mis à jour aux chapitres 08 et 09)
 
 Carte des ports et des adapters (leçons 7.2 et 7.5). À gauche, les acteurs **pilotes** : ils demandent quelque chose à Mentor. À droite, les acteurs **pilotés** : Mentor leur demande quelque chose. Toutes les flèches de dépendance du code pointent vers l'intérieur.
 
@@ -8,6 +8,7 @@ flowchart LR
     API["API HTTP<br/>ReservationController"]
     WH["Webhook Stripe<br/>StripeWebhookController"]
     CRON["Tâche planifiée<br/>AnnulationAutomatiqueJob"]
+    BUS["Bus d'événements<br/>PaiementConfirmeListener"]
     TESTS["Tests<br/>appel direct, supertest"]
   end
 
@@ -17,6 +18,7 @@ flowchart LR
     AUC["AnnulerUneSeance"]
     ACNP["AnnulerSeancesNonReglees"]
     EUP["EnregistrerUnPaiement"]
+    RGL["ReglerUneSeance"]
   end
 
   subgraph Pilotes2["Côté piloté (Mentor demande)"]
@@ -25,8 +27,7 @@ flowchart LR
     CAT["Catalogue"]
     ANN["Participants"]
     HOR["Horloge"]
-    NOT["NotificationsReservation"]
-    UDT["UniteDeTravail"]
+    NOT["PublicateurEvenements"]
     EVT["EvenementsTraites"]
   end
 
@@ -34,12 +35,13 @@ flowchart LR
   API -.lecture.-> CONS
   WH --> EUP
   CRON --> ACNP
+  BUS --> RGL
   TESTS --> RUC & CUC & AUC & ACNP & EUP
 
   RUC --> CR & CAT & ANN & HOR & NOT
-  CUC & AUC --> CR
-  ACNP --> CR & HOR
-  EUP --> UDT & EVT & CR
+  CUC & AUC & RGL --> CR & NOT
+  ACNP --> CR & HOR & NOT
+  EUP --> EVT & NOT
 ```
 
 ## Les ports et leurs adapters
@@ -54,6 +56,7 @@ Le port pilote est **la classe du cas d'usage elle-même** : il n'y a pas d'inte
 | `AccepterUneSeance`, `AnnulerUneSeance` | `ReservationController` | appel direct, supertest |
 | `AnnulerSeancesNonReglees` : pour annuler les séances non réglées | `AnnulationAutomatiqueJob` (@Cron, toutes les heures) | appel direct avec une horloge fixe |
 | `EnregistrerUnPaiement` : pour enregistrer un paiement | `StripeWebhookController` | appel direct, en mémoire et sur vraie base (`test/integration/`) |
+| `ReglerUneSeance` : pour régler une séance payée | `PaiementConfirmeListener` (écouteur du bus) | appel direct |
 
 Stripe a deux rôles : pilote quand il nous prévient (webhook), piloté quand on lui demande une session de paiement (`PaymentGateway`).
 
@@ -68,8 +71,9 @@ Stripe a deux rôles : pilote quand il nous prévient (webhook), piloté quand o
 | `Catalogue` : pour connaître une offre | `CatalogueReservationAdapter` (catalogue) | `CatalogueEnMemoire` |
 | `Participants` : pour savoir qui est l'élève, qui est le professeur | `ParticipantsReservationAdapter` (comptes) | `ParticipantsEnMemoire` |
 | `Horloge` : pour connaître l'heure | `new Date()` | `HorlogeFixe` |
-| `NotificationsReservation` : pour prévenir le professeur | traduction vers le `Notifier` (provisoire, ADR 0002) | `NotificationsEnMemoire`, `NotifierEnMemoire` |
-| `UniteDeTravail` : pour écrire tout ou rien | `ClsUniteDeTravail` | `UniteDeTravailSansTransaction` |
+| `PublicateurEvenements` : pour annoncer ce qui s'est passé | `EventEmitterPublicateur` (bus, ADR 0013) | `PublicateurEnMemoire` |
+| `UniteDeTravail` (Réservation) : pour réserver sans double réservation | `ClsUniteDeTravail` | `UniteDeTravailSansTransaction` |
+| `MesSeancesQuery`, `PlanningProfesseurQuery` : pour lister des séances | `TypeOrmConsultationSeances` | `ConsultationSeancesEnMemoire` |
 | `EvenementsTraites` : pour ne traiter un paiement qu'une fois | `TypeOrmEvenementsTraites` | `EvenementsTraitesEnMemoire` |
 | `PaymentGateway` : pour encaisser un paiement | `StripePaymentGateway` | `FakePaymentGateway` ; les deux passent le même contrat |
 | `Mailer` : pour envoyer un email | `SendGridMailer` | `FakeMailer` ; les deux passent le même contrat |
@@ -90,7 +94,7 @@ Trois remarques, sans renommage :
 |---|---|
 | `ReservationController` lisait les cours avec l'adapter TypeORM, sans port | **corrigée** : il passe par le port `ConsultationSeances` |
 | `ReservationModule` importait TypeORM directement : impossible de tester l'API sans base | **corrigée** : `ReservationPersistanceModule`, et `ReservationModule.avec(persistance)` |
-| `StripeWebhookController` appelle directement le `Notifier` d'un autre composant | provisoire : événements du domaine au chapitre 09 |
+| `StripeWebhookController` appelait directement le `Notifier` d'un autre composant | **corrigée au chapitre 09** : écouteurs d'événements dans les Notifications |
 | `ReservationController` appelait `ExportComptableService` (la compta) pour `GET /courses/revenue` | **corrigée au chapitre 08** : la route est dans la Facturation (`ComptaController`) |
 | `PaiementEnLigneService` (ouvrir une session Stripe) n'est pas un cas d'usage | accepté : il ne contient pas de règle métier (leçon 6.3) |
 

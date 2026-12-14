@@ -1,5 +1,7 @@
+import type { PaiementConfirme } from '../../src/facturation/domain/evenements.js';
 import { EvenementDejaTraiteError, EvenementsTraites } from '../../src/facturation/application/ports/evenements-traites.port.js';
-import { UniteDeTravail } from '../../src/facturation/application/ports/unite-de-travail.port.js';
+import { Horloge } from '../../src/facturation/application/ports/horloge.port.js';
+import { PublicateurEvenements } from '../../src/facturation/application/ports/publicateur-evenements.port.js';
 
 export class EvenementsTraitesEnMemoire extends EvenementsTraites {
   readonly ids = new Set<string>();
@@ -9,10 +11,12 @@ export class EvenementsTraitesEnMemoire extends EvenementsTraites {
   }
 }
 
-/**
- * Exécute simplement le travail. Suffit pour tester les décisions du cas d'usage, mais ne prouve
- * PAS l'annulation : c'est le rôle de test/facturation/transaction-paiement.spec.ts, sur une vraie base.
- */
-export class UniteDeTravailSansTransaction extends UniteDeTravail {
-  executer<T>(travail: () => Promise<T>) { return travail(); }
+export class HorlogeFixeFacturation extends Horloge {
+  constructor(private readonly instant: Date) { super(); }
+  maintenant() { return new Date(this.instant); }
+}
+
+export class PublicateurFacturationEnMemoire extends PublicateurEvenements {
+  readonly publies: PaiementConfirme[] = [];
+  async publier(evenements: readonly PaiementConfirme[]) { this.publies.push(...evenements); }
 }

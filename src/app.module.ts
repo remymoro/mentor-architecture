@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ScheduleModule } from '@nestjs/schedule';
 import { TypeOrmModule, getDataSourceToken } from '@nestjs/typeorm';
 import { ClsPluginTransactional } from '@nestjs-cls/transactional';
@@ -12,6 +13,7 @@ import { validateEnv } from './config/env.schema.js';
 import { ReservationModule } from './reservation/reservation.module.js';
 import { FermetureCompteModule } from './comptes/fermeture-compte/fermeture-compte.module.js';
 import { FacturationModule } from './facturation/facturation.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { ComptesModule } from './comptes/comptes.module.js';
 
 @Module({
@@ -47,8 +49,10 @@ import { ComptesModule } from './comptes/comptes.module.js';
         }),
       ],
     }),
-    // Tâches planifiées (leçon 6.2) : l'annulation automatique des cours impayés.
+    // Tâches planifiées (leçon 6.2) : l'annulation automatique des séances non réglées.
     ScheduleModule.forRoot(),
+    // Le bus d'événements du domaine (leçon 9.4, ADR 0013), dans le même processus.
+    EventEmitterModule.forRoot(),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -63,6 +67,7 @@ import { ComptesModule } from './comptes/comptes.module.js';
     // et GET /courses/revenue (facturation) doit passer avant GET /courses/:id (réservation). ADR 0010.
     FacturationModule,
     ReservationModule.avec(),
+    NotificationsModule,
     FermetureCompteModule,
   ],
 })

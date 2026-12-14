@@ -25,6 +25,7 @@ export function versOrm(etat: EtatSeance): SeanceOrmEntity {
   ligne.status = STATUT_EXTERNE[etat.statut];
   ligne.paymentReference = etat.referencePaiement;
   ligne.createdAt = new Date(etat.reserveLe);
+  if (etat.version > 0) ligne.version = etat.version;
   return ligne;
 }
 
@@ -41,5 +42,6 @@ export function versDomaine(ligne: SeanceOrmEntity): EtatSeance {
     statut: STATUT_DOMAINE[ligne.status],
     referencePaiement: ligne.paymentReference,
     reserveLe: new Date(ligne.createdAt),
+    version: ligne.version,
   };
 }

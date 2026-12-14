@@ -29,11 +29,11 @@ export interface VueSeance {
 }
 
 /**
- * Port piloté (leçon 7.2) : pour afficher des séances. Une lecture n'applique aucune règle métier,
+ * Port piloté (leçon 7.2) : pour afficher une séance. Les listes passent par MesSeancesQuery et
+ * PlanningProfesseurQuery (requetes.port.ts). Une lecture n'applique aucune règle métier,
  * elle ne passe donc pas par un cas d'usage, mais elle passe par un port : l'API reste testable sans base.
  */
 export abstract class ConsultationSeances {
-  abstract mesSeances(utilisateur: { id: number; role: string }): Promise<VueSeance[]>;
   /** La séance, si l'utilisateur en est l'élève ou le professeur. Sinon SeanceIntrouvableError. */
   abstract seanceVisiblePar(utilisateurId: number, seanceId: number): Promise<VueSeance>;
   /** La séance, si elle appartient à cet utilisateur dans ce rôle. Sinon SeanceIntrouvableError. */

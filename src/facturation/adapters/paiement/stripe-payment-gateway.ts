@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import { PaymentGateway } from '../../application/ports/payment-gateway.port.js';
-import type { CheckoutInput, CheckoutSession, PaymentEvent } from '../../application/ports/payment-gateway.port.js';
+import type { CheckoutInput, CheckoutSession, PaymentEvent, RefundInput } from '../../application/ports/payment-gateway.port.js';
 
 @Injectable()
 export class StripePaymentGateway extends PaymentGateway {
@@ -52,5 +52,14 @@ export class StripePaymentGateway extends PaymentGateway {
     }
     const reference = typeof session.payment_intent === 'string' ? session.payment_intent : session.id;
     return { id: event.id, type: 'payment-confirmed', courseId, reference };
+  }
+
+  /** Remboursement partiel ou total d'un PaymentIntent (API Refunds de Stripe, vérifiée en décembre 2026). */
+  async refund(input: RefundInput): Promise<{ id: string }> {
+    const refund = await this.stripe.refunds.create(
+      { payment_intent: input.paymentReference, amount: input.amountInCents },
+      { idempotencyKey: input.idempotencyKey },
+    );
+    return { id: refund.id };
   }
 }

@@ -17,7 +17,7 @@ Chaque décision importante est notée ici : le contexte, la décision, ses cons
 
 ## 0002 : la notification du professeur passe par un port provisoire
 
-*Chapitre 05, statut : accepté, à remplacer au chapitre 09.*
+*Chapitre 05, statut : remplacé par l'ADR 0013 au chapitre 09.*
 
 **Contexte.** La leçon 5.5 laisse la notification de côté (« elle viendra par un événement du domaine au chapitre 09 »). Mais le professeur était prévenu par email à chaque réservation depuis `v0-depart`, et le comportement ne doit pas changer.
 
@@ -126,3 +126,68 @@ Chaque décision importante est notée ici : le contexte, la décision, ses cons
 - Deux vocabulaires coexistent, chacun à sa place : le domaine parle le langage du métier, les adapters parlent celui des contrats extérieurs. La traduction a un endroit précis.
 - L'ordre des modules dans `AppModule` compte désormais ; le test de la compta le protège.
 - Le chapitre 08 tient en un commit, comme les autres (règle du dépôt), et non en une suite de petits commits comme le suggère la leçon 8.7.
+
+## 0011 : l'agrégat Séance reste immuable, ses événements voyagent avec lui
+
+*Chapitre 09, statut : accepté.*
+
+**Contexte.** La leçon 9.2 écrit un agrégat qui modifie son propre statut, et la leçon 9.4 une méthode `tirerEvenements()` qui vide la liste. Notre `Seance` renvoie une nouvelle copie à chaque transition depuis le chapitre 02. La leçon accepte les deux approches.
+
+**Décision.** On garde l'immuable. Chaque transition (`accepter`, `regler`, `annuler`) renvoie une nouvelle séance qui porte les événements produits depuis son chargement (`seance.evenements`). Une séance qui vient d'être réservée n'a pas encore d'identifiant (ADR 0001) : ses événements sont gardés « en attente d'identifiant » et deviennent publiables quand le repository renvoie la séance avec `enregistreeSous(id, version)`.
+
+**Conséquences.** Les cas d'usage publient `seanceEnregistree.evenements` après l'enregistrement. Pas de liste à vider : la copie est jetée après la publication. Le statut reste privé, et les règles ne peuvent pas être contournées.
+
+## 0012 : Montant est un noyau partagé
+
+*Chapitre 09, statut : accepté.*
+
+**Contexte.** La Réservation (prix d'une séance) et la Facturation (remboursement) ont besoin du même objet-valeur `Montant` (leçons 9.1 et 9.5). La règle `pas-d-acces-interne-entre-composants` interdit à un contexte d'importer le domaine d'un autre.
+
+**Décision.** `Montant` vit dans `src/partage/domain/` : un **noyau partagé** (leçon 8.5), petit et modifié d'un commun accord. La règle d'architecture l'autorise explicitement. `Creneau` et les identifiants restent dans la Réservation.
+
+**Conséquences.** Un couplage assumé, limité à un objet sans dépendance. Tout ajout dans `src/partage/` doit être une décision écrite ici.
+
+## 0013 : les contextes communiquent par un bus d'événements ; la Réservation règle elle-même sa séance
+
+*Chapitre 09, statut : accepté. Remplace l'ADR 0002.*
+
+**Contexte.** Jusqu'au chapitre 08, la Facturation modifiait la séance (`EnregistrerUnPaiement` appelait `regler()`), et les emails partaient d'appels directs au `Notifier`. Les leçons 8.5, 9.2 et 9.4 demandent que chaque contexte ne modifie que ses propres agrégats, et que les autres réagissent à des événements.
+
+**Décision.**
+- Bus : `@nestjs/event-emitter` (`EventEmitterModule.forRoot()`), dans le même processus. Chaque contexte publie par son propre port `PublicateurEvenements`, avec `emitAsync`, qui attend les écouteurs.
+- Réservation : ses cas d'usage publient `SeanceReservee`, `SeanceAcceptee`, `SeanceReglee` et `SeanceAnnulee` après l'enregistrement. Le port provisoire `NotificationsReservation` disparaît.
+- Facturation : `EnregistrerUnPaiement` ne fait plus qu'une écriture (l'événement Stripe traité, une transaction pour un agrégat) et publie `PaiementConfirme`. Un écouteur de la Réservation appelle `ReglerUneSeance`.
+- La Réservation n'importe rien de la Facturation : son écouteur décrit le message qu'il accepte (`PaiementConfirmeRecu`), et un test de contrat vérifie que la Facturation le respecte. La règle `reservation-autonome` de dependency-cruiser l'impose.
+- Notifications : deux écouteurs, sur `SeanceReservee` (prévenir le professeur) et `SeanceReglee` (confirmer à l'élève). Ils lisent les emails et la matière par `LectureSeances`, le langage publié de la Réservation.
+- Écouteurs idempotents : chaque fait n'arrive qu'une fois par séance, donc la clé `type:seanceId` suffit. Elle est gardée en mémoire, puisque le bus ne redistribue pas un événement.
+
+**Conséquences.**
+- Ajouter une réaction (un rappel, un versement au professeur), c'est ajouter un écouteur, sans toucher au cœur.
+- Par défaut, `suppressErrors` vaut `true` : l'erreur d'un écouteur est écrite dans les logs, pas renvoyée au cas d'usage. L'écouteur du paiement écrit lui-même un avertissement si la séance ne peut pas être réglée.
+- **Limite connue :** si le serveur s'arrête entre l'enregistrement et la publication, l'événement est perdu. Pour le paiement, cela voudrait dire de l'argent reçu et une séance non réglée. La prochaine étape est l'outbox (leçon 9.4) : `@nestjs/outbox` existe, et les clés d'idempotence passeraient alors en base.
+
+## 0014 : pas de double réservation, option B, avec verrou et version
+
+*Chapitre 09, statut : accepté.*
+
+**Contexte.** Un professeur ne doit pas avoir deux séances qui se chevauchent. La leçon 9.2 propose l'option A (un agrégat Planning) ou l'option B (vérifier dans le cas d'usage et protéger en base).
+
+**Décision.** Option B. `ReserverUneSeance` ouvre une unité de travail, verrouille le planning du professeur (`verrouillerPlanning` : `SELECT … FOR UPDATE` sur sa ligne avec MariaDB), lit les séances voisines et demande à `Creneau.chevauche` s'il y a conflit ; sinon il enregistre. En cas de conflit, la réponse est 409 `CRENEAU_INDISPONIBLE`. Une colonne `version` (`@VersionColumn`) ajoute le verrouillage optimiste : une mise à jour faite sur une version périmée est refusée (409 `CONFLIT_DE_VERSION`).
+
+**Conséquences.**
+- La règle reste dans le domaine (`Creneau.chevauche`) ; le repository ne fait que présélectionner les séances proches.
+- Sur SQLite, il n'y a qu'une connexion : le verrou est inutile, et la vraie course entre deux réservations ne se teste que sur MariaDB (test noté `it.todo`).
+- La colonne `version` apparaît dans le JSON des séances : c'est un champ ajouté, aucun champ n'est retiré.
+
+## 0015 : une séance réglée ne s'annule pas ; le remboursement est prêt, mais pas branché
+
+*Chapitre 09, statut : accepté.*
+
+**Contexte.** La leçon 9.2 interdit d'annuler une séance réglée. La leçon 9.6 demande de rembourser une séance annulée si elle était réglée. Ce choix est métier (point chaud n° 3).
+
+**Décision.**
+- On garde la règle de la leçon 9.2 : annuler une séance réglée répond toujours 409. On ajoute la règle qu'une séance déjà commencée ne s'annule pas.
+- `PolitiqueDeRemboursement` (service du domaine), `RembourserUneSeance` (cas d'usage) et `PaymentGateway.refund` (API Refunds de Stripe, vérifiée en décembre 2026) sont écrits et testés, mais aucun écouteur ne les appelle encore.
+- L'annulation automatique ignore les séances déjà commencées (point chaud n° 5).
+
+**Conséquences.** L'API ne change pas pour les clients. Le jour où le métier décide qu'une séance réglée peut être annulée, il suffira d'autoriser la transition et d'ajouter l'écouteur `SeanceAnnulee` dans la Facturation.

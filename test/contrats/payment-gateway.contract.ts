@@ -23,5 +23,10 @@ export function contratPaymentGateway(nom: string, creer: () => PaymentGateway, 
       expect(session.id).toBeTruthy();
       expect(session.url).toMatch(/^https:\/\//);
     });
+
+    it.skipIf(!reseau)('rembourse un montant et renvoie un identifiant de remboursement', async () => {
+      const remboursement = await creer().refund({ paymentReference: 'pi_test', amountInCents: 1500, idempotencyKey: 'refund-course-1' });
+      expect(remboursement.id).toBeTruthy();
+    });
   });
 }

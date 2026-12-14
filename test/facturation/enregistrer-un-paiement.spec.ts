@@ -1,45 +1,27 @@
 import { EnregistrerUnPaiement } from '../../src/facturation/application/enregistrer-un-paiement.js';
-import { Seance } from '../../src/reservation/domain/seance.js';
-import type { StatutSeance } from '../../src/reservation/domain/seance.js';
-import { EvenementsTraitesEnMemoire, UniteDeTravailSansTransaction } from '../en-memoire/facturation.js';
-import { SeanceRepositoryEnMemoire } from '../en-memoire/reservation.js';
+import { EvenementsTraitesEnMemoire, HorlogeFixeFacturation, PublicateurFacturationEnMemoire } from '../en-memoire/facturation.js';
 
-async function montage(statut: StatutSeance) {
-  const cours = new SeanceRepositoryEnMemoire();
+function montage() {
   const evenements = new EvenementsTraitesEnMemoire();
-  const { id } = await cours.enregistrer(
-    Seance.restaurer({
-      id: undefined, eleveId: 5, professeurId: 9, offreId: 1, debut: new Date('2027-01-12T17:00:00Z'),
-      dureeEnMinutes: 60, prixEnCentimes: 3000, statut, referencePaiement: null,
-      reserveLe: new Date('2027-01-10T10:00:00Z'),
-    }),
-  );
-  const enregistrer = new EnregistrerUnPaiement(new UniteDeTravailSansTransaction(), evenements, cours);
-  return { cours, evenements, enregistrer, seanceId: id! };
+  const publicateur = new PublicateurFacturationEnMemoire();
+  const enregistrer = new EnregistrerUnPaiement(evenements, new HorlogeFixeFacturation(new Date('2027-01-11T12:00:00Z')), publicateur);
+  return { evenements, publicateur, enregistrer };
 }
 
 describe('EnregistrerUnPaiement (cas d\'usage, sans base ni Stripe)', () => {
-  it('paie un cours confirmé et retient l\'événement', async () => {
-    const { cours, evenements, enregistrer, seanceId } = await montage('acceptee');
-    await expect(enregistrer.executer({ evenementId: 'evt_1', seanceId, referencePaiement: 'pi_1' })).resolves.toBe('reglee');
-    expect(await cours.trouver(seanceId)).toMatchObject({ statut: 'reglee', referencePaiement: 'pi_1' });
+  it('retient l\'événement et publie PaiementConfirme, sans toucher à la séance', async () => {
+    const { evenements, publicateur, enregistrer } = montage();
+    await expect(enregistrer.executer({ evenementId: 'evt_1', seanceId: 7, referencePaiement: 'pi_1' })).resolves.toBe('confirme');
     expect(evenements.ids.has('evt_1')).toBe(true);
+    expect(publicateur.publies).toEqual([
+      { type: 'PaiementConfirme', survenuLe: new Date('2027-01-11T12:00:00Z'), evenementStripe: 'evt_1', seanceId: 7, referencePaiement: 'pi_1' },
+    ]);
   });
 
-  it('ignore un événement déjà traité', async () => {
-    const { enregistrer, seanceId } = await montage('acceptee');
-    await enregistrer.executer({ evenementId: 'evt_1', seanceId, referencePaiement: 'pi_1' });
-    await expect(enregistrer.executer({ evenementId: 'evt_1', seanceId, referencePaiement: 'pi_1' })).resolves.toBe('deja-traite');
-  });
-
-  it('refuse de payer un cours qui n\'est pas confirmé, sans lever d\'erreur', async () => {
-    const { cours, enregistrer, seanceId } = await montage('reservee');
-    await expect(enregistrer.executer({ evenementId: 'evt_1', seanceId, referencePaiement: 'pi_1' })).resolves.toBe('non-reglable');
-    expect((await cours.trouver(seanceId))?.statut).toBe('reservee');
-  });
-
-  it('signale un cours inconnu', async () => {
-    const { enregistrer } = await montage('acceptee');
-    await expect(enregistrer.executer({ evenementId: 'evt_1', seanceId: 999, referencePaiement: 'pi_1' })).resolves.toBe('seance-introuvable');
+  it('ignore un événement déjà traité, sans rien republier', async () => {
+    const { publicateur, enregistrer } = montage();
+    await enregistrer.executer({ evenementId: 'evt_1', seanceId: 7, referencePaiement: 'pi_1' });
+    await expect(enregistrer.executer({ evenementId: 'evt_1', seanceId: 7, referencePaiement: 'pi_1' })).resolves.toBe('deja-traite');
+    expect(publicateur.publies).toHaveLength(1);
   });
 });

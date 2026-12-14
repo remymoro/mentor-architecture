@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, VersionColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { Announce } from '../../../catalogue/announce.entity.js';
 import { User } from '../../../comptes/user.entity.js';
@@ -38,4 +38,8 @@ export class SeanceOrmEntity {
 
   @CreateDateColumn()
   createdAt: Date;
+
+  /** Verrouillage optimiste (leçon 9.2) : incrémentée à chaque modification. Nouvelle colonne au chapitre 09. */
+  @VersionColumn()
+  version: number;
 }

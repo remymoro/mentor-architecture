@@ -17,7 +17,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | `v5-details` | 06 : persistance propre, paiement en cas d'usage (`facturation`), annulation automatique planifiée, frontières vérifiées par dependency-cruiser | ✅ |
 | `v6-hexagonale` | 07 : carte de l'hexagone ([`docs/hexagone.md`](docs/hexagone.md)), persistance séparée, API testée sans base, tests rapides et tests d'intégration séparés | ✅ |
 | `v7-contextes` | 08 : [glossaire](docs/glossaire.md), [sous-domaines](docs/sous-domaines.md), [carte des contextes](docs/carte-des-contextes.md), [Event Storming](docs/event-storming.md) ; `src/` rangé par contexte ; `Seance` et `Offre` dans le domaine | ✅ |
-| `v8-ddd-tactique` | 09 : objets-valeurs, agrégats, événements du domaine | à venir |
+| `v8-ddd-tactique` | 09 : `Montant`, `Creneau`, identifiants typés ; agrégat `Seance` avec événements ; bus d'événements entre contextes ; pas de double réservation ; politique de remboursement | ✅ |
 | `v9-final` | 10 : architecture vérifiée et mesurée | à venir |
 
 ## Le point de départ (`v0-depart`)
@@ -49,7 +49,8 @@ Un dossier par contexte délimité :
 | `src/facturation/` | Règlement des séances et compta | support |
 | `src/catalogue/` | Matières, niveaux, offres | support, NestJS classique |
 | `src/comptes/` | Comptes, authentification, fermeture de compte | générique |
-| `src/notifications/` | Notifications et emails | générique |
+| `src/notifications/` | Notifications et emails, par écouteurs d'événements | générique |
+| `src/partage/` | Noyau partagé : l'objet-valeur `Montant` (ADR 0012) | — |
 
 Le domaine parle le langage du [glossaire](docs/glossaire.md) (séance, offre, acceptée, réglée) ; l'API et la base gardent leurs noms historiques (ADR 0010).
 

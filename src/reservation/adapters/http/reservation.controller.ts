@@ -4,6 +4,7 @@ import { AnnulerUneSeance } from '../../application/annuler-une-seance.js';
 import { AccepterUneSeance } from '../../application/accepter-une-seance.js';
 import { ReserverUneSeance } from '../../application/reserver-une-seance.js';
 import { ConsultationSeances } from '../../application/ports/consultation-seances.port.js';
+import { MesSeancesQuery, PlanningProfesseurQuery } from '../../application/ports/requetes.port.js';
 import { reserverUneSeanceSchema } from './reserver-une-seance.schema.js';
 import type { ReserverUneSeanceBody } from './reserver-une-seance.schema.js';
 
@@ -21,6 +22,8 @@ export class ReservationController {
     private readonly accepterUneSeance: AccepterUneSeance,
     private readonly annulerUneSeance: AnnulerUneSeance,
     private readonly consultation: ConsultationSeances,
+    private readonly mesSeances: MesSeancesQuery,
+    private readonly planning: PlanningProfesseurQuery,
   ) {}
 
   @Post()
@@ -38,7 +41,8 @@ export class ReservationController {
 
   @Get()
   mine(@CurrentUser() user: { id: number; role: string }) {
-    return this.consultation.mesSeances(user);
+    // Deux écrans, deux requêtes dédiées (leçon 9.3) : le planning du professeur, les séances de l'élève.
+    return user.role === 'teacher' ? this.planning.pour(user.id) : this.mesSeances.pour(user.id);
   }
 
   @Get(':id')

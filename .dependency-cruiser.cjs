@@ -29,7 +29,15 @@ module.exports = {
       comment: 'Un contexte passe par le contrat public d\'un autre (son index.ts), jamais par son domaine, son application ou ses adapters (leçons 6.4 et 8.4)',
       severity: 'error',
       from: { path: '^src/([^/]+)/' },
-      to: { path: '^src/([^/]+)/(domain|application|adapters)/', pathNot: '^src/$1/' },
+      to: { path: '^src/([^/]+)/(domain|application|adapters)/', pathNot: ['^src/$1/', '^src/partage/'] },
+    },
+    // Chapitre 09 (leçon 9.6, étape 6)
+    {
+      name: 'reservation-autonome',
+      comment: 'Le cœur ne dépend ni de la Facturation ni des Notifications : ce sont eux qui réagissent à ses événements',
+      severity: 'error',
+      from: { path: '^src/reservation/' },
+      to: { path: '^src/(facturation|notifications)/' },
     },
   ],
   options: {

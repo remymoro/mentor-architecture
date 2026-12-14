@@ -14,8 +14,9 @@ flowchart TB
 
   COMPTES -- "hôte ouvert : port Participants" --> RESERVATION
   CATALOGUE -- "client / fournisseur : port Catalogue" --> RESERVATION
-  RESERVATION -- "langage publié : LectureSeances, SourceComptable<br/>(événements au chapitre 09)" --> FACTURATION
-  RESERVATION -- "NotificationsReservation (provisoire, ADR 0002)" --> NOTIFICATIONS
+  RESERVATION -- "langage publié : événements Seance…, LectureSeances" --> FACTURATION
+  FACTURATION -. "événement PaiementConfirme (contrat vérifié par un test)" .-> RESERVATION
+  RESERVATION -- "langage publié : SeanceReservee, SeanceReglee, LectureSeances" --> NOTIFICATIONS
   FACTURATION -- "couche anti-corruption : PaymentGateway" --> STRIPE
   NOTIFICATIONS -- "couche anti-corruption : Mailer" --> SENDGRID
   COMPTES -. "fermeture de compte : LectureSeances" .-> RESERVATION
@@ -29,17 +30,21 @@ Les flèches vont de l'**amont** (qui influence) vers l'**aval** (qui s'adapte),
 |---|---|---|
 | Comptes → Réservation | **hôte ouvert** : une question simple, « qui est l'élève, qui est le professeur ? » | La Réservation définit le port `Participants` ; Comptes l'implémente (`ParticipantsReservationAdapter`) |
 | Catalogue → Réservation | **client / fournisseur** : le catalogue fournit ce dont la réservation a besoin | Port `Catalogue`, implémenté par `CatalogueReservationAdapter` |
-| Réservation → Facturation | **langage publié** | Ports `LectureSeances` (données simples) et `SourceComptable` (pour la compta) |
-| Réservation → Notifications | provisoire | Port `NotificationsReservation`, traduit vers le `Notifier` dans `reservation.module.ts` |
+| Réservation → Facturation | **langage publié** | Événements du domaine et port `LectureSeances` (données simples) ; la compta traduit dans `SourceComptableReservation` |
+| Facturation → Réservation | **langage publié**, par le bus | Événement `PaiementConfirme` ; la Réservation décrit ce qu'elle accepte (`PaiementConfirmeRecu`) sans importer la Facturation |
+| Réservation → Notifications | **langage publié**, par le bus | Écouteurs `SeanceReserveeListener` et `SeanceRegleeListener` dans les Notifications |
 | Facturation → Stripe | **couche anti-corruption** | `StripePaymentGateway` traduit Checkout, PaymentIntent… dans notre langage |
 | Notifications → SendGrid | **couche anti-corruption** | `SendGridMailer` derrière `Mailer` |
 | Comptes ↔ `@nestjs/authentication` | **conformiste** | On adopte son modèle (`@CurrentUser`, jetons) sans traduction : acceptable pour un sous-domaine générique |
 
-## Ce qui ne respecte pas encore la carte
+## Ce que le chapitre 09 a corrigé
 
-- **La Facturation modifie la séance** : `EnregistrerUnPaiement` charge la `Seance` et appelle `regler()`. Un contexte ne devrait pas toucher l'agrégat d'un autre (leçons 8.5 et 9.2). Au chapitre 09, la Facturation publiera « paiement confirmé » et la Réservation réglera la séance elle-même.
-- **Le webhook prévient l'élève en appelant directement le `Notifier`**, et la réservation prévient le professeur par un port provisoire. Au chapitre 09, des écouteurs du contexte Notifications réagiront aux événements.
-- **`src/reservation/index.ts` exporte encore l'entité `Seance`**, parce que la Facturation en a besoin pour le point précédent. Elle disparaîtra du contrat public au chapitre 09.
+- La Facturation ne modifie plus la séance : elle publie `PaiementConfirme`, et la Réservation la règle elle-même (`ReglerUneSeance`).
+- Les emails partent d'écouteurs du contexte Notifications ; plus aucun cas d'usage de la Réservation n'appelle le `Notifier`.
+- `src/reservation/index.ts` n'exporte plus l'entité `Seance` ni son repository : seulement des événements, des ports et des données simples.
+- La règle `reservation-autonome` vérifie que la Réservation n'importe ni la Facturation ni les Notifications.
+
+Un noyau partagé assumé : l'objet-valeur `Montant`, dans `src/partage/domain/` (ADR 0012).
 
 ## Où mettre un contexte « Avis » ?
 

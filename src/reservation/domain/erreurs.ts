@@ -43,3 +43,19 @@ export class SeanceIntrouvableError extends ErreurMetier {
     super('Séance introuvable');
   }
 }
+
+/** Option B de la leçon 9.2 : le professeur a déjà une séance sur ce créneau. */
+export class CreneauIndisponibleError extends ErreurMetier {
+  readonly code = 'CRENEAU_INDISPONIBLE';
+  constructor() {
+    super('Le professeur a déjà une séance sur ce créneau');
+  }
+}
+
+/** Verrouillage optimiste (leçon 9.2) : la séance a changé depuis qu'elle a été lue. */
+export class ConflitDeVersionError extends ErreurMetier {
+  readonly code = 'CONFLIT_DE_VERSION';
+  constructor() {
+    super('La séance a été modifiée entre-temps, recommence');
+  }
+}

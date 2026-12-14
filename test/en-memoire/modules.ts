@@ -2,14 +2,19 @@ import { Injectable, Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 import { AuthenticationRegistry, JwtBearerProvider } from '@nestjs/authentication';
 import type { JwtClaims } from '@nestjs/authentication';
-import { SourceComptable } from '../../src/facturation/compta/source-comptable.port.js';
-import { Notifier } from '../../src/notifications/notifier.js';
-import { Catalogue, LectureSeances, Participants, SeanceRepository } from '../../src/reservation/index.js';
-import type { SeanceARegler } from '../../src/reservation/index.js';
+import { Catalogue, LectureSeances, Participants } from '../../src/reservation/index.js';
+import type { SeanceARegler, SeancePourNotification } from '../../src/reservation/index.js';
 import { ConsultationSeances, STATUT_EXTERNE } from '../../src/reservation/application/ports/consultation-seances.port.js';
 import type { VueSeance } from '../../src/reservation/application/ports/consultation-seances.port.js';
+import { MesSeancesQuery, PlanningProfesseurQuery } from '../../src/reservation/application/ports/requetes.port.js';
+import { SeanceRepository } from '../../src/reservation/application/ports/seance.repository.js';
+import { UniteDeTravail } from '../../src/reservation/application/ports/unite-de-travail.port.js';
 import type { Seance } from '../../src/reservation/domain/seance.js';
 import { SeanceIntrouvableError } from '../../src/reservation/domain/erreurs.js';
+import { seanceId as versSeanceId } from '../../src/reservation/domain/identifiants.js';
+import {
+  UniteDeTravailSansTransaction,
+} from './reservation.js';
 import type { CatalogueEnMemoire, CompteDeTest, ParticipantsEnMemoire, SeanceRepositoryEnMemoire } from './reservation.js';
 
 /**
@@ -22,62 +27,76 @@ function versVue(seance: Seance): VueSeance {
     id: seance.id!,
     student: { id: seance.eleveId },
     announce: { id: seance.offreId, teacher: { id: seance.professeurId } },
-    startsAt: seance.debut,
-    durationMinutes: seance.dureeEnMinutes,
-    priceInCents: seance.prixEnCentimes,
+    startsAt: seance.creneau.debut,
+    durationMinutes: seance.creneau.dureeEnMinutes,
+    priceInCents: seance.prix.centimes,
     status: STATUT_EXTERNE[seance.statut],
     paymentReference: seance.referencePaiement,
     createdAt: seance.reserveLe,
   };
 }
 
-export class ConsultationSeancesEnMemoire implements ConsultationSeances, LectureSeances, SourceComptable {
+export class ConsultationSeancesEnMemoire implements ConsultationSeances, LectureSeances {
   constructor(
     private readonly depot: SeanceRepositoryEnMemoire,
     private readonly participants: ParticipantsEnMemoire,
     private readonly catalogue: CatalogueEnMemoire,
   ) {}
 
-  async mesSeances(utilisateur: { id: number; role: string }) {
-    const champ = utilisateur.role === 'teacher' ? 'professeurId' : 'eleveId';
-    return this.depot.toutes().filter((c) => c[champ] === utilisateur.id).map(versVue);
+  mesSeancesDeLEleve(eleveId: number) {
+    return this.depot.toutes().filter((s) => s.eleveId === eleveId).map(versVue);
+  }
+
+  planningDuProfesseur(professeurId: number) {
+    return this.depot.toutes().filter((s) => s.professeurId === professeurId).map(versVue);
   }
 
   async seanceVisiblePar(utilisateurId: number, seanceId: number) {
-    const seance = await this.depot.trouver(seanceId);
+    const seance = await this.depot.trouver(versSeanceId(seanceId));
     if (!seance || (seance.eleveId !== utilisateurId && seance.professeurId !== utilisateurId)) throw new SeanceIntrouvableError();
     return versVue(seance);
   }
 
   async seanceDe(utilisateurId: number, seanceId: number, role: 'student' | 'teacher') {
-    const seance = await this.depot.trouver(seanceId);
+    const seance = await this.depot.trouver(versSeanceId(seanceId));
     const proprietaire = role === 'student' ? seance?.eleveId : seance?.professeurId;
     if (!seance || proprietaire !== utilisateurId) throw new SeanceIntrouvableError();
     return versVue(seance);
   }
 
   async seanceARegler(id: number): Promise<SeanceARegler | null> {
-    const seance = await this.depot.trouver(id);
+    const seance = await this.depot.trouver(versSeanceId(id));
     if (!seance) return null;
-    const eleve = this.participants.compte(seance.eleveId);
     const offre = await this.catalogue.offre(seance.offreId);
     return {
-      id: seance.id!, eleveId: seance.eleveId, professeurId: seance.professeurId, emailEleve: eleve?.email ?? '',
-      matiere: offre?.matiere ?? '', dureeEnMinutes: seance.dureeEnMinutes, prixEnCentimes: seance.prixEnCentimes,
-      debut: seance.debut, reglable: seance.peutEtreReglee(),
+      id: seance.id!, eleveId: seance.eleveId, professeurId: seance.professeurId,
+      emailEleve: this.participants.compte(seance.eleveId)?.email ?? '', matiere: offre?.matiere ?? '',
+      dureeEnMinutes: seance.creneau.dureeEnMinutes, prixEnCentimes: seance.prix.centimes,
+      debut: seance.creneau.debut, reglable: seance.peutEtreReglee(),
+    };
+  }
+
+  async seancePourNotification(id: number): Promise<SeancePourNotification | null> {
+    const seance = await this.depot.trouver(versSeanceId(id));
+    if (!seance) return null;
+    const offre = await this.catalogue.offre(seance.offreId);
+    return {
+      id: seance.id!, emailEleve: this.participants.compte(seance.eleveId)?.email ?? '',
+      emailProfesseur: this.participants.compte(seance.professeurId)?.email ?? '', matiere: offre?.matiere ?? '',
+      debut: seance.creneau.debut, dureeEnMinutes: seance.creneau.dureeEnMinutes, prixEnCentimes: seance.prix.centimes,
     };
   }
 
   async aDesSeancesAVenir(utilisateurId: number, maintenant: Date) {
-    return this.depot.toutes().some((c) =>
-      (c.eleveId === utilisateurId || c.professeurId === utilisateurId)
-      && c.statut !== 'annulee' && c.debut.getTime() > maintenant.getTime());
+    return this.depot.toutes().some((s) =>
+      (s.eleveId === utilisateurId || s.professeurId === utilisateurId)
+      && s.statut !== 'annulee' && !s.creneau.commenceAvant(maintenant));
   }
 
-  async coursPayesEntre(debut: Date, fin: Date) {
+  async seancesRegleesEntre(debut: Date, fin: Date) {
     return this.depot.toutes()
-      .filter((c) => c.statut === 'reglee' && c.debut >= debut && c.debut <= fin)
-      .map((c) => ({ prixEnCentimes: c.prixEnCentimes }));
+      .filter((s) => s.statut === 'reglee' && s.creneau.debut >= debut && s.creneau.debut <= fin)
+      .map((s) => ({ prixEnCentimes: s.prix.centimes }));
   }
 }
 
@@ -85,16 +104,18 @@ export class ConsultationSeancesEnMemoire implements ConsultationSeances, Lectur
 @Module({})
 export class ReservationPersistanceEnMemoireModule {
   static avec(depot: SeanceRepositoryEnMemoire, participants: ParticipantsEnMemoire, catalogue: CatalogueEnMemoire): DynamicModule {
-    const consultation = new ConsultationSeancesEnMemoire(depot, participants, catalogue);
+    const lectures = new ConsultationSeancesEnMemoire(depot, participants, catalogue);
     return {
       module: ReservationPersistanceEnMemoireModule,
       providers: [
         { provide: SeanceRepository, useValue: depot },
-        { provide: ConsultationSeances, useValue: consultation },
-        { provide: LectureSeances, useValue: consultation },
-        { provide: SourceComptable, useValue: consultation },
+        { provide: UniteDeTravail, useValue: new UniteDeTravailSansTransaction() },
+        { provide: ConsultationSeances, useValue: lectures },
+        { provide: LectureSeances, useValue: lectures },
+        { provide: MesSeancesQuery, useValue: { pour: async (id: number) => lectures.mesSeancesDeLEleve(id) } },
+        { provide: PlanningProfesseurQuery, useValue: { pour: async (id: number) => lectures.planningDuProfesseur(id) } },
       ],
-      exports: [SeanceRepository, ConsultationSeances, LectureSeances, SourceComptable],
+      exports: [SeanceRepository, UniteDeTravail, ConsultationSeances, LectureSeances, MesSeancesQuery, PlanningProfesseurQuery],
     };
   }
 }
@@ -129,19 +150,5 @@ export class ComptesEnMemoireModule {
       providers: [{ provide: Participants, useValue: participants }, JwtDeTest],
       exports: [Participants],
     };
-  }
-}
-
-/** Remplace NotificationsModule : garde les notifications au lieu d'envoyer des emails. */
-export class NotifierEnMemoire {
-  readonly coursReserves: unknown[] = [];
-  async coursReserve(evenement: unknown) { this.coursReserves.push(evenement); }
-  async paiementConfirme() {}
-}
-
-@Module({})
-export class NotificationsEnMemoireModule {
-  static avec(notifier: NotifierEnMemoire): DynamicModule {
-    return { module: NotificationsEnMemoireModule, providers: [{ provide: Notifier, useValue: notifier }], exports: [Notifier] };
   }
 }

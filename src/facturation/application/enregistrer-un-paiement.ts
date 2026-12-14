@@ -1,6 +1,6 @@
-import { SeanceRepository, TransitionInvalideError } from '../../reservation/index.js';
 import { EvenementDejaTraiteError, EvenementsTraites } from './ports/evenements-traites.port.js';
-import { UniteDeTravail } from './ports/unite-de-travail.port.js';
+import { Horloge } from './ports/horloge.port.js';
+import { PublicateurEvenements } from './ports/publicateur-evenements.port.js';
 
 export interface EnregistrerUnPaiementCommande {
   evenementId: string;
@@ -8,44 +8,36 @@ export interface EnregistrerUnPaiementCommande {
   referencePaiement: string;
 }
 
-export type ResultatPaiement = 'reglee' | 'deja-traite' | 'seance-introuvable' | 'non-reglable';
+export type ResultatPaiement = 'confirme' | 'deja-traite';
 
 /**
- * Cas d'usage (leçon 6.5) : un paiement a été confirmé. Il ne sait pas que l'information vient
- * de Stripe : un virement saisi par un administrateur pourrait l'appeler aussi.
- * Marquer l'événement et régler la séance se font dans la même unité de travail.
- *
- * Étape intermédiaire : la Facturation modifie ici un agrégat de la Réservation. Au chapitre 09,
- * elle publiera « paiement confirmé » et la Réservation réglera elle-même la séance (leçon 6.5).
+ * Cas d'usage (leçons 6.5 et 9.4) : un paiement a été confirmé. Il ne sait pas que l'information vient
+ * de Stripe. Depuis le chapitre 09, il ne touche plus la séance : il retient l'événement (une seule
+ * écriture, un seul agrégat, leçon 9.2), puis publie PaiementConfirme. La Réservation règle sa séance.
  */
 export class EnregistrerUnPaiement {
   constructor(
-    private readonly uniteDeTravail: UniteDeTravail,
     private readonly evenements: EvenementsTraites,
-    private readonly seances: SeanceRepository,
+    private readonly horloge: Horloge,
+    private readonly publicateur: PublicateurEvenements,
   ) {}
 
   async executer(commande: EnregistrerUnPaiementCommande): Promise<ResultatPaiement> {
     try {
-      return await this.uniteDeTravail.executer(async () => {
-        await this.evenements.marquer(commande.evenementId);
-
-        const seance = await this.seances.trouver(commande.seanceId);
-        // L'événement reste marqué : le rejouer ne changerait rien.
-        if (!seance) return 'seance-introuvable';
-
-        try {
-          await this.seances.enregistrer(seance.regler(commande.referencePaiement));
-        } catch (erreur) {
-          if (erreur instanceof TransitionInvalideError) return 'non-reglable';
-          throw erreur;
-        }
-        return 'reglee';
-      });
+      await this.evenements.marquer(commande.evenementId);
     } catch (erreur) {
-      // La transaction perdante a été annulée : l'autre copie du message a fait le travail.
+      // La base a refusé le doublon : une autre copie du message a déjà fait le travail.
       if (erreur instanceof EvenementDejaTraiteError) return 'deja-traite';
       throw erreur;
     }
+    // Si le serveur tombe ici, l'événement est marqué mais pas publié : c'est le cas de l'outbox (ADR 0013).
+    await this.publicateur.publier([{
+      type: 'PaiementConfirme',
+      survenuLe: this.horloge.maintenant(),
+      evenementStripe: commande.evenementId,
+      seanceId: commande.seanceId,
+      referencePaiement: commande.referencePaiement,
+    }]);
+    return 'confirme';
   }
 }

@@ -13,6 +13,7 @@ describe('Conversions de la séance (leçon 6.1, exercice 1)', () => {
     statut: 'acceptee',
     referencePaiement: null,
     reserveLe: new Date('2027-01-10T10:00:00Z'),
+    version: 3,
   };
 
   it('un aller-retour redonne le même état', () => {

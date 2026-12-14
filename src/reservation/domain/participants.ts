@@ -1,13 +1,9 @@
+import type { EleveId } from './identifiants.js';
+
 /**
- * Les participants d'une séance, vus par la Réservation (leçon 8.4) : pas des « comptes »
- * avec un mot de passe et un rôle, seulement ce dont la réservation a besoin.
+ * L'élève, vu par la Réservation (leçon 8.4) : pas un « compte » avec un mot de passe et un rôle,
+ * seulement ce dont la réservation a besoin. Le professeur est désigné par son identifiant, venu de l'offre.
  */
 export interface Eleve {
-  readonly id: number;
-}
-
-export interface Professeur {
-  readonly id: number;
-  /** Pour le prévenir d'une réservation. Quittera ce modèle au chapitre 09 (écouteurs des Notifications). */
-  readonly email: string;
+  readonly id: EleveId;
 }
