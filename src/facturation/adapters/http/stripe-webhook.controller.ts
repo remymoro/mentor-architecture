@@ -3,7 +3,7 @@ import type { RawBodyRequest } from '@nestjs/common';
 import { Public } from '@nestjs/authentication';
 import type { Request } from 'express';
 import { Notifier } from '../../../notifications/notifier.js';
-import { LectureCours } from '../../../reservation/index.js';
+import { LectureSeances } from '../../../reservation/index.js';
 import { EnregistrerUnPaiement } from '../../application/enregistrer-un-paiement.js';
 import { PaymentGateway } from '../../application/ports/payment-gateway.port.js';
 import type { PaymentEvent } from '../../application/ports/payment-gateway.port.js';
@@ -19,7 +19,7 @@ export class StripeWebhookController {
   constructor(
     private readonly gateway: PaymentGateway,
     private readonly enregistrerUnPaiement: EnregistrerUnPaiement,
-    private readonly lecture: LectureCours,
+    private readonly lecture: LectureSeances,
     private readonly notifier: Notifier,
   ) {}
 
@@ -37,23 +37,23 @@ export class StripeWebhookController {
 
     const resultat = await this.enregistrerUnPaiement.executer({
       evenementId: evenement.id,
-      coursId: evenement.courseId,
+      seanceId: evenement.courseId,
       referencePaiement: evenement.reference,
     });
 
-    if (resultat === 'paye') {
-      // Provisoire (leçon 6.5) : au chapitre 09, un événement du domaine CoursPaye déclenchera l'email.
-      const cours = await this.lecture.coursAPayer(evenement.courseId);
-      if (cours) {
+    if (resultat === 'reglee') {
+      // Provisoire (leçon 6.5) : au chapitre 09, un événement du domaine SeanceReglee déclenchera l'email.
+      const seance = await this.lecture.seanceARegler(evenement.courseId);
+      if (seance) {
         await this.notifier.paiementConfirme({
-          emailEleve: cours.emailEleve,
-          matiere: cours.matiere,
-          prixEnCentimes: cours.prixEnCentimes,
-          debut: cours.debut,
+          emailEleve: seance.emailEleve,
+          matiere: seance.matiere,
+          prixEnCentimes: seance.prixEnCentimes,
+          debut: seance.debut,
         });
       }
     } else if (resultat !== 'deja-traite') {
-      this.logger.warn(`Paiement reçu pour le cours ${evenement.courseId} : ${resultat}`);
+      this.logger.warn(`Paiement reçu pour la séance ${evenement.courseId} : ${resultat}`);
     }
     return { received: true };
   }

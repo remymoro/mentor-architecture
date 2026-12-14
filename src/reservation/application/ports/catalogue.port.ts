@@ -1,5 +1,5 @@
-/** Ce que la réservation doit savoir d'une annonce, et rien de plus. */
-export interface AnnoncePourReservation {
+/** Ce que la Réservation doit savoir d'une offre, et rien de plus. */
+export interface OffrePourReservation {
   id: number;
   publiee: boolean;
   tarifHoraireEnCentimes: number;
@@ -7,7 +7,7 @@ export interface AnnoncePourReservation {
   matiere: string;
 }
 
-/** Port : consulter le catalogue des annonces. Implémenté par le module announces. */
+/** Port : consulter le catalogue des offres. Implémenté par le contexte Catalogue (client / fournisseur). */
 export abstract class Catalogue {
-  abstract annonce(id: number): Promise<AnnoncePourReservation | null>;
+  abstract offre(id: number): Promise<OffrePourReservation | null>;
 }

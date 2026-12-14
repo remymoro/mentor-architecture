@@ -4,8 +4,8 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
-import { FakeMailer } from '../src/mail/fake.mailer.js';
-import { Mailer } from '../src/mail/mailer.port.js';
+import { FakeMailer } from '../src/notifications/mail/fake.mailer.js';
+import { Mailer } from '../src/notifications/mail/mailer.port.js';
 import { PaymentGateway } from '../src/facturation/application/ports/payment-gateway.port.js';
 import { FakePaymentGateway } from './fake-payment-gateway.js';
 

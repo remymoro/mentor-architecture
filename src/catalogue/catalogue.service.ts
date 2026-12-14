@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '../users/user.entity.js';
+import { User } from '../comptes/user.entity.js';
 import { Level } from './level.entity.js';
 import { Subject } from './subject.entity.js';
 

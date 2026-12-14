@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { CurrentUser, Public } from '@nestjs/authentication';
 import { z } from 'zod';
-import { User } from '../users/user.entity.js';
+import { User } from '../comptes/user.entity.js';
 import { CatalogueService } from './catalogue.service.js';
 
 const nameSchema = z.object({ name: z.string().trim().min(2).max(60) });

@@ -4,16 +4,16 @@ import { AuthenticationModule, TokenService } from '@nestjs/authentication';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { AnnouncesModule } from '../../src/announces/announces.module.js';
+import { CatalogueModule } from '../../src/catalogue/catalogue.module.js';
 import { NotificationsModule } from '../../src/notifications/notifications.module.js';
 import { Horloge } from '../../src/reservation/index.js';
 import { ReservationModule } from '../../src/reservation/reservation.module.js';
-import { UsersModule } from '../../src/users/users.module.js';
+import { ComptesModule } from '../../src/comptes/comptes.module.js';
 import {
   CatalogueEnMemoireModule, ComptesEnMemoireModule, NotificationsEnMemoireModule, NotifierEnMemoire,
   ReservationPersistanceEnMemoireModule,
 } from '../en-memoire/modules.js';
-import { AnnuaireEnMemoire, CatalogueEnMemoire, CoursRepositoryEnMemoire, HorlogeFixe } from '../en-memoire/reservation.js';
+import { ParticipantsEnMemoire, CatalogueEnMemoire, SeanceRepositoryEnMemoire, HorlogeFixe } from '../en-memoire/reservation.js';
 
 /**
  * Leçon 7.3, type 2 : l'adapter HTTP réel, tous les adapters pilotés en mémoire. Pas de base, pas de Docker.
@@ -22,9 +22,9 @@ import { AnnuaireEnMemoire, CatalogueEnMemoire, CoursRepositoryEnMemoire, Horlog
 describe('API de réservation, sans base (adapter HTTP + adapters en mémoire)', () => {
   let app: INestApplication<App>;
   const maintenant = new Date('2027-01-10T10:00:00Z');
-  const depot = new CoursRepositoryEnMemoire();
+  const depot = new SeanceRepositoryEnMemoire();
   const notifier = new NotifierEnMemoire();
-  const annuaire = new AnnuaireEnMemoire([
+  const participants = new ParticipantsEnMemoire([
     { id: 5, email: 'eleve@test.fr', role: 'student' },
     { id: 9, email: 'prof@test.fr', role: 'teacher' },
   ]);
@@ -46,11 +46,11 @@ describe('API de réservation, sans base (adapter HTTP + adapters en mémoire)',
           accessToken: { key: 'secret-de-test-de-plus-de-trente-deux-caracteres', ttl: '1h' },
           refreshToken: false,
         }),
-        ReservationModule.avec(ReservationPersistanceEnMemoireModule.avec(depot, annuaire, catalogue)),
+        ReservationModule.avec(ReservationPersistanceEnMemoireModule.avec(depot, participants, catalogue)),
       ],
     })
-      .overrideModule(AnnouncesModule).useModule(CatalogueEnMemoireModule.avec(catalogue))
-      .overrideModule(UsersModule).useModule(ComptesEnMemoireModule.avec(annuaire))
+      .overrideModule(CatalogueModule).useModule(CatalogueEnMemoireModule.avec(catalogue))
+      .overrideModule(ComptesModule).useModule(ComptesEnMemoireModule.avec(participants))
       .overrideModule(NotificationsModule).useModule(NotificationsEnMemoireModule.avec(notifier))
       .overrideProvider(Horloge).useValue(new HorlogeFixe(maintenant))
       .compile();
@@ -67,7 +67,7 @@ describe('API de réservation, sans base (adapter HTTP + adapters en mémoire)',
   it('201 : réserve, fige le prix, et prend l\'élève dans le jeton (jamais dans le corps)', async () => {
     const res = await reserver(jetons.eleve, { ...valide, studentId: 999 }).expect(201);
     expect(res.body).toMatchObject({ priceInCents: 4500, status: 'pending', student: { id: 5 } });
-    expect(depot.tous()).toHaveLength(1);
+    expect(depot.toutes()).toHaveLength(1);
     expect(notifier.coursReserves).toHaveLength(1);
   });
 

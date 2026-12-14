@@ -6,14 +6,13 @@ import { ClsPluginTransactional } from '@nestjs-cls/transactional';
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
 import { ClsModule } from 'nestjs-cls';
 import { AuthenticationModule } from '@nestjs/authentication';
-import { AnnouncesModule } from './announces/announces.module.js';
-import { AuthModule } from './auth/auth.module.js';
+import { AuthModule } from './comptes/auth/auth.module.js';
 import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { validateEnv } from './config/env.schema.js';
 import { ReservationModule } from './reservation/reservation.module.js';
-import { FermetureCompteModule } from './fermeture-compte/fermeture-compte.module.js';
+import { FermetureCompteModule } from './comptes/fermeture-compte/fermeture-compte.module.js';
 import { FacturationModule } from './facturation/facturation.module.js';
-import { UsersModule } from './users/users.module.js';
+import { ComptesModule } from './comptes/comptes.module.js';
 
 @Module({
   imports: [
@@ -57,12 +56,13 @@ import { UsersModule } from './users/users.module.js';
         refreshToken: false,
       }),
     }),
-    UsersModule,
+    ComptesModule,
     AuthModule,
     CatalogueModule,
-    AnnouncesModule,
-    ReservationModule.avec(),
+    // FacturationModule avant ReservationModule : NestJS enregistre les routes dans l'ordre des modules,
+    // et GET /courses/revenue (facturation) doit passer avant GET /courses/:id (réservation). ADR 0010.
     FacturationModule,
+    ReservationModule.avec(),
     FermetureCompteModule,
   ],
 })

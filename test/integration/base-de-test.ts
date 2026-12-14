@@ -6,14 +6,14 @@ import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-t
 import { ClsModule } from 'nestjs-cls';
 import { DataSource } from 'typeorm';
 import type { Provider } from '@nestjs/common';
-import { Announce } from '../../src/announces/announce.entity.js';
+import { Announce } from '../../src/catalogue/announce.entity.js';
 import { Level } from '../../src/catalogue/level.entity.js';
 import { Subject } from '../../src/catalogue/subject.entity.js';
 import { ProcessedEvent } from '../../src/facturation/adapters/persistance/processed-event.entity.js';
-import { CoursOrmEntity } from '../../src/reservation/adapters/persistance/cours.orm-entity.js';
-import { User } from '../../src/users/user.entity.js';
+import { SeanceOrmEntity } from '../../src/reservation/adapters/persistance/seance.orm-entity.js';
+import { User } from '../../src/comptes/user.entity.js';
 
-const entities = [User, Subject, Level, Announce, CoursOrmEntity, ProcessedEvent];
+const entities = [User, Subject, Level, Announce, SeanceOrmEntity, ProcessedEvent];
 
 /**
  * La base des tests d'intégration (leçon 7.3, type 3). SQLite en mémoire par défaut ; avec

@@ -1,9 +1,9 @@
 import { ConfigService } from '@nestjs/config';
-import { FakeMailer } from '../../src/mail/fake.mailer.js';
+import { FakeMailer } from '../../src/notifications/mail/fake.mailer.js';
 import { StripePaymentGateway } from '../../src/facturation/adapters/paiement/stripe-payment-gateway.js';
 import { FakePaymentGateway } from '../fake-payment-gateway.js';
-import { CoursRepositoryEnMemoire } from '../en-memoire/reservation.js';
-import { contratCoursRepository } from './cours-repository.contract.js';
+import { SeanceRepositoryEnMemoire } from '../en-memoire/reservation.js';
+import { contratSeanceRepository } from './seance-repository.contract.js';
 import { contratMailer } from './mailer.contract.js';
 import { contratPaymentGateway } from './payment-gateway.contract.js';
 
@@ -20,4 +20,4 @@ const configStripe = new ConfigService({
 contratPaymentGateway('StripePaymentGateway', () => new StripePaymentGateway(configStripe), { reseau: false });
 
 // L'adapter en mémoire du dépôt des cours ; l'adapter TypeORM passe le même contrat dans test/integration/.
-contratCoursRepository('en mémoire', async () => ({ depot: new CoursRepositoryEnMemoire(), eleveId: 5, professeurId: 9, annonceId: 1 }));
+contratSeanceRepository('en mémoire', async () => ({ depot: new SeanceRepositoryEnMemoire(), eleveId: 5, professeurId: 9, offreId: 1 }));

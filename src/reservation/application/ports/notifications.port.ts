@@ -1,4 +1,4 @@
-export interface CoursReserveNotification {
+export interface SeanceReserveeNotification {
   emailProfesseur: string;
   matiere: string;
   debut: Date;
@@ -10,5 +10,5 @@ export interface CoursReserveNotification {
  * remplacé par des événements du domaine (voir docs/decisions.md, ADR 0002).
  */
 export abstract class NotificationsReservation {
-  abstract coursReserve(notification: CoursReserveNotification): Promise<void>;
+  abstract seanceReservee(notification: SeanceReserveeNotification): Promise<void>;
 }

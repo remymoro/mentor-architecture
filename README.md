@@ -16,7 +16,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | `v4-architecture-propre` | 05 : domaine, cas d'usage `ReserverUnCours`, règle de dépendance, voir [`docs/decisions.md`](docs/decisions.md) | ✅ |
 | `v5-details` | 06 : persistance propre, paiement en cas d'usage (`facturation`), annulation automatique planifiée, frontières vérifiées par dependency-cruiser | ✅ |
 | `v6-hexagonale` | 07 : carte de l'hexagone ([`docs/hexagone.md`](docs/hexagone.md)), persistance séparée, API testée sans base, tests rapides et tests d'intégration séparés | ✅ |
-| `v7-contextes` | 08 : DDD stratégique, contextes délimités | à venir |
+| `v7-contextes` | 08 : [glossaire](docs/glossaire.md), [sous-domaines](docs/sous-domaines.md), [carte des contextes](docs/carte-des-contextes.md), [Event Storming](docs/event-storming.md) ; `src/` rangé par contexte ; `Seance` et `Offre` dans le domaine | ✅ |
 | `v8-ddd-tactique` | 09 : objets-valeurs, agrégats, événements du domaine | à venir |
 | `v9-final` | 10 : architecture vérifiée et mesurée | à venir |
 
@@ -38,6 +38,20 @@ Elle contient aussi, volontairement, la dette que le parcours va rembourser :
 - `PaymentsService` modifie directement l'entité `Course` d'un autre module — *remplacé par le cas d'usage `EnregistrerUnPaiement` au chapitre 06* ;
 - un cycle `users` ↔ `courses`, tenu par `forwardRef` (en ESM, ce cycle faisait même planter le démarrage sans contournement) — *supprimé au chapitre 04* ;
 - `UsersService` est importé par presque tous les modules.
+
+## L'organisation du code (depuis le chapitre 08)
+
+Un dossier par contexte délimité :
+
+| Dossier | Contexte | Sous-domaine |
+|---|---|---|
+| `src/reservation/` | Réservation des séances | cœur : `domain/`, `application/`, `adapters/` |
+| `src/facturation/` | Règlement des séances et compta | support |
+| `src/catalogue/` | Matières, niveaux, offres | support, NestJS classique |
+| `src/comptes/` | Comptes, authentification, fermeture de compte | générique |
+| `src/notifications/` | Notifications et emails | générique |
+
+Le domaine parle le langage du [glossaire](docs/glossaire.md) (séance, offre, acceptée, réglée) ; l'API et la base gardent leurs noms historiques (ADR 0010).
 
 ## Lancer le projet
 

@@ -26,7 +26,7 @@ module.exports = {
     },
     {
       name: 'pas-d-acces-interne-entre-composants',
-      comment: 'Un composant passe par le contrat public d\'un autre (son index.ts), jamais par ses fichiers internes',
+      comment: 'Un contexte passe par le contrat public d\'un autre (son index.ts), jamais par son domaine, son application ou ses adapters (leçons 6.4 et 8.4)',
       severity: 'error',
       from: { path: '^src/([^/]+)/' },
       to: { path: '^src/([^/]+)/(domain|application|adapters)/', pathNot: '^src/$1/' },

@@ -1,25 +1,28 @@
-import { CoursRepository, TransitionInvalideError } from '../../reservation/index.js';
+import { SeanceRepository, TransitionInvalideError } from '../../reservation/index.js';
 import { EvenementDejaTraiteError, EvenementsTraites } from './ports/evenements-traites.port.js';
 import { UniteDeTravail } from './ports/unite-de-travail.port.js';
 
 export interface EnregistrerUnPaiementCommande {
   evenementId: string;
-  coursId: number;
+  seanceId: number;
   referencePaiement: string;
 }
 
-export type ResultatPaiement = 'paye' | 'deja-traite' | 'cours-introuvable' | 'non-payable';
+export type ResultatPaiement = 'reglee' | 'deja-traite' | 'seance-introuvable' | 'non-reglable';
 
 /**
  * Cas d'usage (leçon 6.5) : un paiement a été confirmé. Il ne sait pas que l'information vient
  * de Stripe : un virement saisi par un administrateur pourrait l'appeler aussi.
- * Marquer l'événement et payer le cours se font dans la même unité de travail.
+ * Marquer l'événement et régler la séance se font dans la même unité de travail.
+ *
+ * Étape intermédiaire : la Facturation modifie ici un agrégat de la Réservation. Au chapitre 09,
+ * elle publiera « paiement confirmé » et la Réservation réglera elle-même la séance (leçon 6.5).
  */
 export class EnregistrerUnPaiement {
   constructor(
     private readonly uniteDeTravail: UniteDeTravail,
     private readonly evenements: EvenementsTraites,
-    private readonly cours: CoursRepository,
+    private readonly seances: SeanceRepository,
   ) {}
 
   async executer(commande: EnregistrerUnPaiementCommande): Promise<ResultatPaiement> {
@@ -27,17 +30,17 @@ export class EnregistrerUnPaiement {
       return await this.uniteDeTravail.executer(async () => {
         await this.evenements.marquer(commande.evenementId);
 
-        const cours = await this.cours.trouver(commande.coursId);
+        const seance = await this.seances.trouver(commande.seanceId);
         // L'événement reste marqué : le rejouer ne changerait rien.
-        if (!cours) return 'cours-introuvable';
+        if (!seance) return 'seance-introuvable';
 
         try {
-          await this.cours.enregistrer(cours.payer(commande.referencePaiement));
+          await this.seances.enregistrer(seance.regler(commande.referencePaiement));
         } catch (erreur) {
-          if (erreur instanceof TransitionInvalideError) return 'non-payable';
+          if (erreur instanceof TransitionInvalideError) return 'non-reglable';
           throw erreur;
         }
-        return 'paye';
+        return 'reglee';
       });
     } catch (erreur) {
       // La transaction perdante a été annulée : l'autre copie du message a fait le travail.

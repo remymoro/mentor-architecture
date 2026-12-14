@@ -17,27 +17,29 @@ export class TransitionInvalideError extends ErreurMetier {
 export class ReservationDansLePasseError extends ErreurMetier {
   readonly code = 'RESERVATION_DANS_LE_PASSE';
   constructor() {
-    super('Impossible de réserver un cours dans le passé');
+    super('Impossible de réserver une séance dans le passé');
   }
 }
 
-export class AnnonceIntrouvableError extends ErreurMetier {
+/** Le code reste ANNONCE_INTROUVABLE : c'est le contrat de l'API (ADR 0010). */
+export class OffreIntrouvableError extends ErreurMetier {
   readonly code = 'ANNONCE_INTROUVABLE';
   constructor(id: number) {
-    super(`Annonce ${id} introuvable`);
+    super(`Offre ${id} introuvable`);
   }
 }
 
 export class ReservationReserveeAuxElevesError extends ErreurMetier {
   readonly code = 'RESERVATION_RESERVEE_AUX_ELEVES';
   constructor() {
-    super('Seul un élève peut réserver un cours');
+    super('Seul un élève peut réserver une séance');
   }
 }
 
-export class CoursIntrouvableError extends ErreurMetier {
+/** Le code reste COURS_INTROUVABLE : c'est le contrat de l'API (ADR 0010). */
+export class SeanceIntrouvableError extends ErreurMetier {
   readonly code = 'COURS_INTROUVABLE';
   constructor() {
-    super('Cours introuvable');
+    super('Séance introuvable');
   }
 }

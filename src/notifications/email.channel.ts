@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { MailService } from '../mail/mail.service.js';
+import { MailService } from './mail/mail.service.js';
 import { NotificationChannel } from './notification-channel.port.js';
 import type { CoursReserve, PaiementConfirme } from './notification-channel.port.js';
 

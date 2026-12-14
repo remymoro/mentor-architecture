@@ -2,81 +2,81 @@ import { Injectable, Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 import { AuthenticationRegistry, JwtBearerProvider } from '@nestjs/authentication';
 import type { JwtClaims } from '@nestjs/authentication';
-import { SourceComptable } from '../../src/compta/source-comptable.port.js';
+import { SourceComptable } from '../../src/facturation/compta/source-comptable.port.js';
 import { Notifier } from '../../src/notifications/notifier.js';
-import { AnnuaireUtilisateurs, Catalogue, CoursRepository, LectureCours } from '../../src/reservation/index.js';
-import type { CoursAPayer, InfosUtilisateur } from '../../src/reservation/index.js';
-import { ConsultationCours } from '../../src/reservation/application/ports/consultation-cours.port.js';
-import type { VueCours } from '../../src/reservation/application/ports/consultation-cours.port.js';
-import type { Cours } from '../../src/reservation/domain/cours.js';
-import { CoursIntrouvableError } from '../../src/reservation/domain/erreurs.js';
-import type { AnnuaireEnMemoire, CatalogueEnMemoire, CoursRepositoryEnMemoire } from './reservation.js';
+import { Catalogue, LectureSeances, Participants, SeanceRepository } from '../../src/reservation/index.js';
+import type { SeanceARegler } from '../../src/reservation/index.js';
+import { ConsultationSeances, STATUT_EXTERNE } from '../../src/reservation/application/ports/consultation-seances.port.js';
+import type { VueSeance } from '../../src/reservation/application/ports/consultation-seances.port.js';
+import type { Seance } from '../../src/reservation/domain/seance.js';
+import { SeanceIntrouvableError } from '../../src/reservation/domain/erreurs.js';
+import type { CatalogueEnMemoire, CompteDeTest, ParticipantsEnMemoire, SeanceRepositoryEnMemoire } from './reservation.js';
 
 /**
  * Les modules « en mémoire » qui remplacent les adapters pilotés dans les tests de l'API (leçon 7.3, type 2).
  * Ce sont d'autres « main » : mêmes ports, autres adapters.
  */
 
-function versVue(cours: Cours): VueCours {
+function versVue(seance: Seance): VueSeance {
   return {
-    id: cours.id!,
-    student: { id: cours.eleveId },
-    announce: { id: cours.annonceId, teacher: { id: cours.professeurId } },
-    startsAt: cours.debut,
-    durationMinutes: cours.dureeEnMinutes,
-    priceInCents: cours.prixEnCentimes,
-    status: cours.statut,
-    paymentReference: cours.referencePaiement,
-    createdAt: cours.reserveLe,
+    id: seance.id!,
+    student: { id: seance.eleveId },
+    announce: { id: seance.offreId, teacher: { id: seance.professeurId } },
+    startsAt: seance.debut,
+    durationMinutes: seance.dureeEnMinutes,
+    priceInCents: seance.prixEnCentimes,
+    status: STATUT_EXTERNE[seance.statut],
+    paymentReference: seance.referencePaiement,
+    createdAt: seance.reserveLe,
   };
 }
 
-export class ConsultationCoursEnMemoire implements ConsultationCours, LectureCours, SourceComptable {
+export class ConsultationSeancesEnMemoire implements ConsultationSeances, LectureSeances, SourceComptable {
   constructor(
-    private readonly depot: CoursRepositoryEnMemoire,
-    private readonly annuaire: AnnuaireEnMemoire,
+    private readonly depot: SeanceRepositoryEnMemoire,
+    private readonly participants: ParticipantsEnMemoire,
     private readonly catalogue: CatalogueEnMemoire,
   ) {}
 
-  async mesCours(utilisateur: { id: number; role: string }) {
+  async mesSeances(utilisateur: { id: number; role: string }) {
     const champ = utilisateur.role === 'teacher' ? 'professeurId' : 'eleveId';
-    return this.depot.tous().filter((c) => c[champ] === utilisateur.id).map(versVue);
+    return this.depot.toutes().filter((c) => c[champ] === utilisateur.id).map(versVue);
   }
 
-  async coursVisiblePar(utilisateurId: number, coursId: number) {
-    const cours = await this.depot.trouver(coursId);
-    if (!cours || (cours.eleveId !== utilisateurId && cours.professeurId !== utilisateurId)) throw new CoursIntrouvableError();
-    return versVue(cours);
+  async seanceVisiblePar(utilisateurId: number, seanceId: number) {
+    const seance = await this.depot.trouver(seanceId);
+    if (!seance || (seance.eleveId !== utilisateurId && seance.professeurId !== utilisateurId)) throw new SeanceIntrouvableError();
+    return versVue(seance);
   }
 
-  async coursDe(utilisateurId: number, coursId: number, role: 'student' | 'teacher') {
-    const cours = await this.depot.trouver(coursId);
-    const proprietaire = role === 'student' ? cours?.eleveId : cours?.professeurId;
-    if (!cours || proprietaire !== utilisateurId) throw new CoursIntrouvableError();
-    return versVue(cours);
+  async seanceDe(utilisateurId: number, seanceId: number, role: 'student' | 'teacher') {
+    const seance = await this.depot.trouver(seanceId);
+    const proprietaire = role === 'student' ? seance?.eleveId : seance?.professeurId;
+    if (!seance || proprietaire !== utilisateurId) throw new SeanceIntrouvableError();
+    return versVue(seance);
   }
 
-  async coursAPayer(id: number): Promise<CoursAPayer | null> {
-    const cours = await this.depot.trouver(id);
-    if (!cours) return null;
-    const eleve = await this.annuaire.trouver(cours.eleveId);
-    const annonce = await this.catalogue.annonce(cours.annonceId);
+  async seanceARegler(id: number): Promise<SeanceARegler | null> {
+    const seance = await this.depot.trouver(id);
+    if (!seance) return null;
+    const eleve = this.participants.compte(seance.eleveId);
+    const offre = await this.catalogue.offre(seance.offreId);
     return {
-      id: cours.id!, eleveId: cours.eleveId, professeurId: cours.professeurId, emailEleve: eleve?.email ?? '',
-      matiere: annonce?.matiere ?? '', dureeEnMinutes: cours.dureeEnMinutes, prixEnCentimes: cours.prixEnCentimes,
-      debut: cours.debut, payable: cours.estPayable(),
+      id: seance.id!, eleveId: seance.eleveId, professeurId: seance.professeurId, emailEleve: eleve?.email ?? '',
+      matiere: offre?.matiere ?? '', dureeEnMinutes: seance.dureeEnMinutes, prixEnCentimes: seance.prixEnCentimes,
+      debut: seance.debut, reglable: seance.peutEtreReglee(),
     };
   }
 
-  async aDesCoursAVenir(utilisateurId: number, maintenant: Date) {
-    return this.depot.tous().some((c) =>
+  async aDesSeancesAVenir(utilisateurId: number, maintenant: Date) {
+    return this.depot.toutes().some((c) =>
       (c.eleveId === utilisateurId || c.professeurId === utilisateurId)
-      && c.statut !== 'cancelled' && c.debut.getTime() > maintenant.getTime());
+      && c.statut !== 'annulee' && c.debut.getTime() > maintenant.getTime());
   }
 
   async coursPayesEntre(debut: Date, fin: Date) {
-    return this.depot.tous()
-      .filter((c) => c.statut === 'paid' && c.debut >= debut && c.debut <= fin)
+    return this.depot.toutes()
+      .filter((c) => c.statut === 'reglee' && c.debut >= debut && c.debut <= fin)
       .map((c) => ({ prixEnCentimes: c.prixEnCentimes }));
   }
 }
@@ -84,22 +84,22 @@ export class ConsultationCoursEnMemoire implements ConsultationCours, LectureCou
 /** Remplace ReservationPersistanceModule. */
 @Module({})
 export class ReservationPersistanceEnMemoireModule {
-  static avec(depot: CoursRepositoryEnMemoire, annuaire: AnnuaireEnMemoire, catalogue: CatalogueEnMemoire): DynamicModule {
-    const consultation = new ConsultationCoursEnMemoire(depot, annuaire, catalogue);
+  static avec(depot: SeanceRepositoryEnMemoire, participants: ParticipantsEnMemoire, catalogue: CatalogueEnMemoire): DynamicModule {
+    const consultation = new ConsultationSeancesEnMemoire(depot, participants, catalogue);
     return {
       module: ReservationPersistanceEnMemoireModule,
       providers: [
-        { provide: CoursRepository, useValue: depot },
-        { provide: ConsultationCours, useValue: consultation },
-        { provide: LectureCours, useValue: consultation },
+        { provide: SeanceRepository, useValue: depot },
+        { provide: ConsultationSeances, useValue: consultation },
+        { provide: LectureSeances, useValue: consultation },
         { provide: SourceComptable, useValue: consultation },
       ],
-      exports: [CoursRepository, ConsultationCours, LectureCours, SourceComptable],
+      exports: [SeanceRepository, ConsultationSeances, LectureSeances, SourceComptable],
     };
   }
 }
 
-/** Remplace AnnouncesModule : seul le port Catalogue intéresse la réservation. */
+/** Remplace CatalogueModule : seul le port Catalogue intéresse la Réservation. */
 @Module({})
 export class CatalogueEnMemoireModule {
   static avec(catalogue: CatalogueEnMemoire): DynamicModule {
@@ -107,27 +107,27 @@ export class CatalogueEnMemoireModule {
   }
 }
 
-/** Jetons de test : l'utilisateur vient de l'annuaire en mémoire, comme JwtAuth le prend de la base. */
+/** Jetons de test : le compte vient de la liste en mémoire, comme JwtAuth le prend de la base. */
 @Injectable()
-export class JwtDeTest extends JwtBearerProvider<InfosUtilisateur> {
-  constructor(private readonly annuaire: AnnuaireUtilisateurs, registry: AuthenticationRegistry) {
+export class JwtDeTest extends JwtBearerProvider<CompteDeTest> {
+  constructor(private readonly participants: Participants, registry: AuthenticationRegistry) {
     super();
     registry.registerProvider(this);
   }
 
   protected validate(claims: JwtClaims) {
-    return claims.sub ? this.annuaire.trouver(Number(claims.sub)) : null;
+    return claims.sub ? (this.participants as ParticipantsEnMemoire).compte(Number(claims.sub)) : null;
   }
 }
 
-/** Remplace UsersModule : l'annuaire en mémoire, et l'authentification par jeton qui s'appuie dessus. */
+/** Remplace ComptesModule : les participants en mémoire, et l'authentification par jeton qui s'appuie dessus. */
 @Module({})
 export class ComptesEnMemoireModule {
-  static avec(annuaire: AnnuaireEnMemoire): DynamicModule {
+  static avec(participants: ParticipantsEnMemoire): DynamicModule {
     return {
       module: ComptesEnMemoireModule,
-      providers: [{ provide: AnnuaireUtilisateurs, useValue: annuaire }, JwtDeTest],
-      exports: [AnnuaireUtilisateurs],
+      providers: [{ provide: Participants, useValue: participants }, JwtDeTest],
+      exports: [Participants],
     };
   }
 }

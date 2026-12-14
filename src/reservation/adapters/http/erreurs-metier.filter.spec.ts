@@ -1,5 +1,5 @@
 import type { ArgumentsHost } from '@nestjs/common';
-import { AnnonceIntrouvableError, DureeInvalideError, ReservationReserveeAuxElevesError, TransitionInvalideError } from '../../domain/erreurs.js';
+import { OffreIntrouvableError, DureeInvalideError, ReservationReserveeAuxElevesError, TransitionInvalideError } from '../../domain/erreurs.js';
 import { ErreursMetierFilter } from './erreurs-metier.filter.js';
 
 function hoteHttp() {
@@ -10,10 +10,10 @@ function hoteHttp() {
 
 describe('ErreursMetierFilter', () => {
   it.each([
-    [new AnnonceIntrouvableError(3), 404, 'ANNONCE_INTROUVABLE'],
+    [new OffreIntrouvableError(3), 404, 'ANNONCE_INTROUVABLE'],
     [new ReservationReserveeAuxElevesError(), 403, 'RESERVATION_RESERVEE_AUX_ELEVES'],
     [new DureeInvalideError(7), 400, 'DUREE_INVALIDE'],
-    [new TransitionInvalideError('Cours déjà annulé'), 409, 'TRANSITION_INVALIDE'],
+    [new TransitionInvalideError('Séance déjà annulée'), 409, 'TRANSITION_INVALIDE'],
   ])('traduit %s en HTTP %i', (erreur, statut, code) => {
     const { host, reponse } = hoteHttp();
     new ErreursMetierFilter().catch(erreur, host);

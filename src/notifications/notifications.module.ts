@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { MailModule } from '../mail/mail.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { EmailChannel } from './email.channel.js';
 import { LogChannel } from './log.channel.js';
 import { NOTIFICATION_CHANNELS, Notifier } from './notifier.js';

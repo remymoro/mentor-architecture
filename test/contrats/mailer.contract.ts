@@ -1,4 +1,4 @@
-import { Mailer } from '../../src/mail/mailer.port.js';
+import { Mailer } from '../../src/notifications/mail/mailer.port.js';
 
 const message = { to: 'a@test.fr', subject: 'Sujet', html: '<p>x</p>', text: 'x' };
 
