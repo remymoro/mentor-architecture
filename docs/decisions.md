@@ -44,3 +44,41 @@ Chaque décision importante est notée ici : le contexte, la décision, ses cons
 **Décision.** Pas de décorateur : `ReserverUnCours` est enregistré avec `useFactory` dans `reservation.module.ts`.
 
 **Conséquences.** `src/reservation/application/` n'importe rien de NestJS, ce que vérifie `grep -rn "@nestjs\|typeorm" src/reservation/domain src/reservation/application`. En contrepartie, chaque cas d'usage demande une factory dans le module.
+
+*Complément au chapitre 06 :* les quatre cas d'usage de la réservation et celui de la facturation suivent la même règle. Pour limiter la répétition, `reservation.module.ts` utilise une petite fonction `casDUsage(Classe, [ports…])` qui écrit la factory. Depuis le chapitre 06, ce n'est plus un `grep` qui le vérifie mais la règle `application-sans-adapters` de dependency-cruiser, lancée par la CI.
+
+## 0005 : les transactions passent par le port `UniteDeTravail`, avec nestjs-cls
+
+*Chapitre 06, statut : accepté.*
+
+**Contexte.** Un paiement confirmé écrit deux choses : l'événement Stripe traité et le cours payé. C'est tout ou rien. Avant, `PaymentsService` ouvrait lui-même une transaction TypeORM (`dataSource.transaction`) et manipulait l'entité TypeORM du cours, qui appartient à un autre composant.
+
+**Décision.**
+- Le cas d'usage `EnregistrerUnPaiement` demande l'atomicité au port `UniteDeTravail` (leçon 6.1). Il ne sait pas ce qu'est une transaction SQL.
+- L'adapter `ClsUniteDeTravail` utilise `nestjs-cls` et `@nestjs-cls/transactional` : la transaction est rangée dans le contexte asynchrone. `TypeOrmCoursRepository` et `TypeOrmEvenementsTraites` écrivent par `TransactionHost`, donc dans la transaction en cours s'il y en a une.
+- Le doublon d'un événement n'est pas vérifié par une lecture préalable : on insère, et la clé primaire de `processed_event` refuse la seconde copie. L'adapter traduit cette erreur en `EvenementDejaTraiteError`, la transaction perdante est annulée, et le cas d'usage répond « déjà traité ».
+
+**Conséquences.**
+- `test/facturation/transaction-paiement.spec.ts` prouve l'annulation sur une vraie base : on force la seconde écriture à échouer, puis on relit les deux tables.
+- Les repositories de la réservation dépendent de `TransactionHost`, une bibliothèque de plus dans les adapters. Le domaine et les cas d'usage n'en savent rien.
+- Pas d'appel réseau dans la transaction : l'email « paiement confirmé » part après, depuis l'adapter du webhook (provisoire, chapitre 09).
+
+## 0006 : la concurrence réelle se teste sur MariaDB
+
+*Chapitre 06, statut : accepté.*
+
+**Contexte.** La leçon 6.5 demande de tester deux copies simultanées du même message. SQLite en mémoire n'a qu'une connexion, donc deux transactions simultanées y sont impossibles (« cannot start a transaction within a transaction »).
+
+**Décision.** Sur SQLite, on teste ce qui fait la garantie : une seconde copie échoue à l'insertion et la transaction est annulée. Le test des deux copies simultanées est noté `it.todo`, à écrire contre MariaDB (`docker compose up`).
+
+**Conséquences.** Tant que ce test n'existe pas, la garantie en concurrence repose sur la clé primaire de `processed_event`, et non sur un test.
+
+## 0007 : la compta lit les cours payés par son propre port
+
+*Chapitre 06, statut : accepté.*
+
+**Contexte.** `ExportComptableService` interrogeait directement la table des cours avec l'entité TypeORM de la réservation. La leçon 6.5 demande qu'aucun fichier hors de `adapters/persistance/` n'importe `CoursOrmEntity`.
+
+**Décision.** La compta définit le port `SourceComptable` (« les cours payés entre deux dates »). L'adapter de lecture de la réservation, `ConsultationCours`, l'implémente, et `ReservationModule` assemble le service de la compta. Le `ComptaModule` disparaît.
+
+**Conséquences.** La compta ne dépend plus de rien : c'est la réservation qui dépend d'elle, dans un seul sens. Le seul fichier hors de `adapters/persistance/` qui cite `CoursOrmEntity` est `reservation.module.ts`, le « main » du composant, pour `TypeOrmModule.forFeature`.

@@ -14,7 +14,7 @@ Ce dépôt sert de **projet fil rouge** à un parcours d'architecture logicielle
 | `v2-solid` | 03 : SOLID, voir [`docs/dependances.md`](docs/dependances.md) | ✅ |
 | `v3-composants` | 04 : cycles supprimés et bloqués en CI, métriques, voir [`docs/metriques-composants.md`](docs/metriques-composants.md) | ✅ |
 | `v4-architecture-propre` | 05 : domaine, cas d'usage `ReserverUnCours`, règle de dépendance, voir [`docs/decisions.md`](docs/decisions.md) | ✅ |
-| `v5-details` | 06 : base de données, web et framework à l'extérieur | à venir |
+| `v5-details` | 06 : persistance propre, paiement en cas d'usage (`facturation`), annulation automatique planifiée, frontières vérifiées par dependency-cruiser | ✅ |
 | `v6-hexagonale` | 07 : ports et adapters pilotes et pilotés | à venir |
 | `v7-contextes` | 08 : DDD stratégique, contextes délimités | à venir |
 | `v8-ddd-tactique` | 09 : objets-valeurs, agrégats, événements du domaine | à venir |
@@ -35,7 +35,7 @@ Elle contient aussi, volontairement, la dette que le parcours va rembourser :
 - `CoursesService` sert quatre acteurs (élève, professeur, paiement, comptabilité) — *découpé au chapitre 03* ;
 - les règles métier (prix, durées, statuts, « pas dans le passé ») sont mêlées aux requêtes TypeORM et aux exceptions HTTP — *réservation sortie dans `src/reservation/domain` et `application` au chapitre 05* ;
 - `Date.now()` est appelé directement : les règles dépendent de l'heure réelle — *remplacé par le port `Horloge` dans la réservation au chapitre 05* ;
-- `PaymentsService` modifie directement l'entité `Course` d'un autre module ;
+- `PaymentsService` modifie directement l'entité `Course` d'un autre module — *remplacé par le cas d'usage `EnregistrerUnPaiement` au chapitre 06* ;
 - un cycle `users` ↔ `courses`, tenu par `forwardRef` (en ESM, ce cycle faisait même planter le démarrage sans contournement) — *supprimé au chapitre 04* ;
 - `UsersService` est importé par presque tous les modules.
 
@@ -51,12 +51,12 @@ npm run start:dev
 Tests (sans Docker ni service extérieur) :
 
 ```bash
-npm test                    # tests unitaires du domaine (sans NestJS ni base)
+npm test                    # domaine et cas d'usage (sans NestJS ni base), plus la transaction du paiement sur SQLite
 npm run test:e2e            # parcours complet sur SQLite en mémoire, Stripe et SendGrid simulés
 npm run lint
 npm run build
 npm run archi:graphe       # graphe des dépendances entre modules (Mermaid)
-npm run lint:archi         # règles d'architecture (cycles interdits)
+npm run lint:archi         # règles d'architecture (cycles, domaine pur, cas d'usage sans adapters, contrats publics)
 npm run archi:metriques    # instabilité de chaque module
 ```
 
@@ -78,3 +78,5 @@ Note : les tests e2e et un démarrage complet ont été vérifiés sur SQLite. L
 | POST | `/courses/:id/checkout` | élève |
 | GET | `/courses/revenue?year=&month=` | admin |
 | POST | `/webhooks/stripe` | Stripe (signature vérifiée) |
+
+Une tâche planifiée annule aussi, toutes les heures, les cours réservés depuis plus de 24 heures et toujours pas payés (chapitre 06).

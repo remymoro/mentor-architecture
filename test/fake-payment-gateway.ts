@@ -1,5 +1,5 @@
-import { PaymentGateway } from '../src/payments/payment-gateway.port.js';
-import type { CheckoutInput, CheckoutSession, PaymentEvent } from '../src/payments/payment-gateway.port.js';
+import { PaymentGateway } from '../src/facturation/application/ports/payment-gateway.port.js';
+import type { CheckoutInput, CheckoutSession, PaymentEvent } from '../src/facturation/application/ports/payment-gateway.port.js';
 
 /** Faux Stripe : la « signature » valide est la chaîne "valide", le corps est l'événement en JSON. */
 export class FakePaymentGateway extends PaymentGateway {

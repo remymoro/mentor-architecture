@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
+import { TypeOrmModule, getDataSourceToken } from '@nestjs/typeorm';
+import { ClsPluginTransactional } from '@nestjs-cls/transactional';
+import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm';
+import { ClsModule } from 'nestjs-cls';
 import { AuthenticationModule } from '@nestjs/authentication';
 import { AnnouncesModule } from './announces/announces.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -8,7 +12,7 @@ import { CatalogueModule } from './catalogue/catalogue.module.js';
 import { validateEnv } from './config/env.schema.js';
 import { ReservationModule } from './reservation/reservation.module.js';
 import { FermetureCompteModule } from './fermeture-compte/fermeture-compte.module.js';
-import { PaymentsModule } from './payments/payments.module.js';
+import { FacturationModule } from './facturation/facturation.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -35,6 +39,17 @@ import { UsersModule } from './users/users.module.js';
               synchronize: config.get('DB_SYNCHRONIZE'),
             },
     }),
+    // Transactions dans un contexte asynchrone (leçon 6.1) : utilisées par l'adapter de UniteDeTravail.
+    ClsModule.forRoot({
+      global: true,
+      plugins: [
+        new ClsPluginTransactional({
+          adapter: new TransactionalAdapterTypeOrm({ dataSourceToken: getDataSourceToken() }),
+        }),
+      ],
+    }),
+    // Tâches planifiées (leçon 6.2) : l'annulation automatique des cours impayés.
+    ScheduleModule.forRoot(),
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -47,7 +62,7 @@ import { UsersModule } from './users/users.module.js';
     CatalogueModule,
     AnnouncesModule,
     ReservationModule,
-    PaymentsModule,
+    FacturationModule,
     FermetureCompteModule,
   ],
 })

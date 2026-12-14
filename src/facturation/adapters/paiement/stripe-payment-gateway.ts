@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
-import { PaymentGateway } from './payment-gateway.port.js';
-import type { CheckoutInput, CheckoutSession, PaymentEvent } from './payment-gateway.port.js';
+import { PaymentGateway } from '../../application/ports/payment-gateway.port.js';
+import type { CheckoutInput, CheckoutSession, PaymentEvent } from '../../application/ports/payment-gateway.port.js';
 
 @Injectable()
 export class StripePaymentGateway extends PaymentGateway {

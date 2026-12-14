@@ -3,10 +3,10 @@ import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
 import { ExportComptableService } from '../../../compta/export-comptable.service.js';
 import { User } from '../../../users/user.entity.js';
+import { AnnulerUnCours } from '../../application/annuler-un-cours.js';
+import { ConfirmerUnCours } from '../../application/confirmer-un-cours.js';
 import { ReserverUnCours } from '../../application/reserver-un-cours.js';
-import { AnnulationCoursService } from '../../annulation-cours.service.js';
-import { ConsultationCoursService } from '../../consultation-cours.service.js';
-import { PlanningProfesseurService } from '../../planning-professeur.service.js';
+import { ConsultationCours } from '../persistance/consultation-cours.js';
 import { reserverUnCoursSchema } from './reserver-un-cours.schema.js';
 import type { ReserverUnCoursBody } from './reserver-un-cours.schema.js';
 
@@ -23,9 +23,9 @@ const revenueSchema = z.object({
 export class ReservationController {
   constructor(
     private readonly reserverUnCours: ReserverUnCours,
-    private readonly annulation: AnnulationCoursService,
-    private readonly planning: PlanningProfesseurService,
-    private readonly consultation: ConsultationCoursService,
+    private readonly confirmerUnCours: ConfirmerUnCours,
+    private readonly annulerUnCours: AnnulerUnCours,
+    private readonly consultation: ConsultationCours,
     private readonly compta: ExportComptableService,
   ) {}
 
@@ -58,12 +58,14 @@ export class ReservationController {
   }
 
   @Post(':id/confirm')
-  confirm(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.planning.confirm(userId, id);
+  async confirm(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
+    await this.confirmerUnCours.executer({ professeurId: userId, coursId: id });
+    return this.consultation.findOwned(userId, id, 'teacher');
   }
 
   @Post(':id/cancel')
-  cancel(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
-    return this.annulation.cancel(userId, id);
+  async cancel(@CurrentUser('id') userId: number, @Param('id', ParseIntPipe) id: number) {
+    await this.annulerUnCours.executer({ eleveId: userId, coursId: id });
+    return this.consultation.findOwned(userId, id, 'student');
   }
 }

@@ -6,7 +6,7 @@ import type { App } from 'supertest/types.js';
 import { AppModule } from '../src/app.module.js';
 import { FakeMailer } from '../src/mail/fake.mailer.js';
 import { Mailer } from '../src/mail/mailer.port.js';
-import { PaymentGateway } from '../src/payments/payment-gateway.port.js';
+import { PaymentGateway } from '../src/facturation/application/ports/payment-gateway.port.js';
 import { FakePaymentGateway } from './fake-payment-gateway.js';
 
 describe('Mentor (e2e)', () => {

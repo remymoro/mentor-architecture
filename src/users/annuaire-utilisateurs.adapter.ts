@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { AnnuaireUtilisateurs } from '../reservation/application/ports/annuaire-utilisateurs.port.js';
-import type { InfosUtilisateur } from '../reservation/application/ports/annuaire-utilisateurs.port.js';
+import { AnnuaireUtilisateurs } from '../reservation/index.js';
+import type { InfosUtilisateur } from '../reservation/index.js';
 import { UsersService } from './users.service.js';
 
 @Injectable()

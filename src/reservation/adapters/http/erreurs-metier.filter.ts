@@ -10,6 +10,7 @@ import { ErreurMetier } from '../../domain/erreurs.js';
  */
 const STATUTS: Record<string, number> = {
   ANNONCE_INTROUVABLE: 404,
+  COURS_INTROUVABLE: 404,
   RESERVATION_RESERVEE_AUX_ELEVES: 403,
   RESERVATION_DANS_LE_PASSE: 400,
   DUREE_INVALIDE: 400,

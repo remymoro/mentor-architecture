@@ -17,6 +17,8 @@ export interface EtatCours {
   prixEnCentimes: number;
   statut: StatutCours;
   referencePaiement: string | null;
+  /** Le moment de la réservation : sert à annuler les cours restés impayés (leçon 6.2). */
+  reserveLe: Date;
 }
 
 /**
@@ -53,12 +55,13 @@ export class Cours {
       prixEnCentimes: calculerPrix(params.tarifHoraireEnCentimes, params.dureeEnMinutes),
       statut: 'pending',
       referencePaiement: null,
+      reserveLe: new Date(params.maintenant),
     });
   }
 
   /** Reconstituer un cours déjà enregistré, sans rejouer les règles de création. Réservé aux adapters. */
   static restaurer(etat: EtatCours): Cours {
-    return new Cours({ ...etat, debut: new Date(etat.debut) });
+    return new Cours({ ...etat, debut: new Date(etat.debut), reserveLe: new Date(etat.reserveLe) });
   }
 
   get id() { return this.etat.id; }
@@ -70,10 +73,11 @@ export class Cours {
   get prixEnCentimes() { return this.etat.prixEnCentimes; }
   get statut() { return this.etat.statut; }
   get referencePaiement() { return this.etat.referencePaiement; }
+  get reserveLe() { return new Date(this.etat.reserveLe); }
 
   /** Une copie de l'état, pour la persistance. */
   versEtat(): EtatCours {
-    return { ...this.etat, debut: new Date(this.etat.debut) };
+    return { ...this.etat, debut: new Date(this.etat.debut), reserveLe: new Date(this.etat.reserveLe) };
   }
 
   /** Le professeur confirme un cours en attente. */
@@ -102,5 +106,11 @@ export class Cours {
 
   estPayable(): boolean {
     return this.etat.statut === 'confirmed';
+  }
+
+  /** Réservé à `limite` ou avant, et toujours pas payé : à annuler automatiquement. */
+  estResteImpayeDepuis(limite: Date): boolean {
+    const enCours = this.etat.statut === 'pending' || this.etat.statut === 'confirmed';
+    return enCours && this.etat.reserveLe.getTime() <= limite.getTime();
   }
 }

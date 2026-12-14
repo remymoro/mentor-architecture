@@ -1,4 +1,4 @@
-import { PaymentGateway } from '../../src/payments/payment-gateway.port.js';
+import { PaymentGateway } from '../../src/facturation/application/ports/payment-gateway.port.js';
 
 const checkout = {
   courseId: 1,

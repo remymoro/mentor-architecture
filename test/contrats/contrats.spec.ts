@@ -1,6 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import { FakeMailer } from '../../src/mail/fake.mailer.js';
-import { StripePaymentGateway } from '../../src/payments/stripe-payment-gateway.js';
+import { StripePaymentGateway } from '../../src/facturation/adapters/paiement/stripe-payment-gateway.js';
 import { FakePaymentGateway } from '../fake-payment-gateway.js';
 import { contratMailer } from './mailer.contract.js';
 import { contratPaymentGateway } from './payment-gateway.contract.js';

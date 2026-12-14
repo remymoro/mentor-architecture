@@ -34,3 +34,10 @@ export class ReservationReserveeAuxElevesError extends ErreurMetier {
     super('Seul un élève peut réserver un cours');
   }
 }
+
+export class CoursIntrouvableError extends ErreurMetier {
+  readonly code = 'COURS_INTROUVABLE';
+  constructor() {
+    super('Cours introuvable');
+  }
+}

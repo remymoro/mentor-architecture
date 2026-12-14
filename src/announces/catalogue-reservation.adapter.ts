@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Catalogue } from '../reservation/application/ports/catalogue.port.js';
-import type { AnnoncePourReservation } from '../reservation/application/ports/catalogue.port.js';
+import { Catalogue } from '../reservation/index.js';
+import type { AnnoncePourReservation } from '../reservation/index.js';
 import { Announce } from './announce.entity.js';
 
 /** Adapter : le module des annonces implémente le port Catalogue défini par la réservation. */

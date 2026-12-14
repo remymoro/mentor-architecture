@@ -70,4 +70,22 @@ describe('Cours (entité du domaine)', () => {
       expect(origine.statut).toBe('pending');
     });
   });
+
+  describe('estResteImpayeDepuis', () => {
+    const limite = new Date('2027-01-10T10:00:00Z');
+
+    it('vrai pour un cours en attente ou confirmé, réservé à la limite ou avant', () => {
+      expect(coursAuStatut('pending').estResteImpayeDepuis(limite)).toBe(true);
+      expect(coursAuStatut('confirmed').estResteImpayeDepuis(limite)).toBe(true);
+    });
+
+    it('faux pour un cours payé ou annulé', () => {
+      expect(coursAuStatut('paid').estResteImpayeDepuis(limite)).toBe(false);
+      expect(coursAuStatut('cancelled').estResteImpayeDepuis(limite)).toBe(false);
+    });
+
+    it('faux pour un cours réservé après la limite', () => {
+      expect(coursAuStatut('pending').estResteImpayeDepuis(new Date('2027-01-10T09:59:59Z'))).toBe(false);
+    });
+  });
 });

@@ -23,6 +23,10 @@ export class CoursRepositoryEnMemoire extends CoursRepository {
   async trouver(id: number): Promise<Cours | null> {
     return this.donnees.get(id) ?? null;
   }
+
+  async nonPayesReservesAvant(limite: Date): Promise<Cours[]> {
+    return [...this.donnees.values()].filter((cours) => cours.estResteImpayeDepuis(limite));
+  }
 }
 
 export class CatalogueEnMemoire extends Catalogue {
